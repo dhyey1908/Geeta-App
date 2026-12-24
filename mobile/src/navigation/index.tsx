@@ -3,11 +3,11 @@ import type { Theme as NavTheme } from '@react-navigation/native';
 import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import { Image, View } from 'react-native';
-import { Text } from '../theme/Text.tsx';
+import { View } from 'react-native';
 import { FONT } from '../theme/fonts.ts';
 import { verseCount } from '@shared/constants.ts';
-import { SANSKRIT_LABELS as SA, adhyayaLabel, devanagariNumber, shlokaLabel } from '@shared/sanskrit.ts';
+import { getTopic } from '@shared/topics.ts';
+import { adhyayaLabel, devanagariNumber, shlokaLabel } from '@shared/sanskrit.ts';
 import { Bookmark, BookOpen, Compass, House, Search, Settings } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { SERIF, useTheme } from '../theme/ThemeContext.tsx';
@@ -35,18 +35,6 @@ function HeaderActions() {
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <IconButton icon={Search} label="Search" onPress={() => nav.navigate('Search')} />
       <IconButton icon={Settings} label="Settings" onPress={() => nav.navigate('Settings')} />
-    </View>
-  );
-}
-
-function BrandTitle() {
-  const { colors } = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Image source={require('../../assets/logo-small.png')} style={{ width: 40, height: 40, borderRadius: 10 }} accessibilityIgnoresInvertColors />
-      <Text accessibilityRole="header" style={{ fontFamily: FONT.sanskrit, fontSize: 20, lineHeight: 30, color: colors.text }}>
-        {SA.appName}
-      </Text>
     </View>
   );
 }
@@ -82,7 +70,7 @@ function Tabs() {
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, borderTopWidth: 1 },
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ headerTitle: () => <BrandTitle />, title: 'Gita Saarthi', tabBarLabel: 'Home', tabBarIcon: icon(House) }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false, title: 'Gita Saarthi', tabBarLabel: 'Home', tabBarIcon: icon(House) }} />
       <Tab.Screen name="Read" component={ReadScreen} options={{ title: 'Chapters', tabBarLabel: 'Chapters', tabBarIcon: icon(BookOpen) }} />
       <Tab.Screen name="Explore" component={ExploreScreen} options={{ tabBarLabel: 'Explore', tabBarIcon: icon(Compass) }} />
       <Tab.Screen name="Saved" component={SavedScreen} options={{ tabBarLabel: 'Saved', tabBarIcon: icon(Bookmark) }} />
@@ -134,7 +122,7 @@ export default function RootNavigator() {
           <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
           <Stack.Screen name="Chapter" component={ChapterScreen} options={({ route }) => ({ title: adhyayaLabel(route.params.chapter) })} />
           <Stack.Screen name="Verse" component={VerseScreen} options={({ route }) => ({ title: `${shlokaLabel(route.params.verse)} / ${devanagariNumber(verseCount(route.params.chapter))}` })} />
-          <Stack.Screen name="Topic" component={TopicScreen} options={{ title: 'Life Wisdom' }} />
+          <Stack.Screen name="Topic" component={TopicScreen} options={({ route }) => ({ title: getTopic(route.params.topicId)?.title ?? 'Topic' })} />
           <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Search' }} />
           <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
           <Stack.Screen name="Offline" component={OfflineScreen} options={{ title: 'Offline content' }} />

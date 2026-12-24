@@ -1,4 +1,4 @@
-import { bindClosing } from '@shared/text.ts';
+import { shlokaLines } from '@shared/text.ts';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Headphones } from 'lucide-react-native';
@@ -11,7 +11,7 @@ import { useVerse } from '../hooks/useContent.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { FONT } from '../theme/fonts.ts';
 import { AudioControls } from './AudioPlayer.tsx';
-import { SanskritText } from './VerseParts.tsx';
+import { ShlokaLines } from './VerseParts.tsx';
 import { Button, Card, Skeleton, Txt } from './ui.tsx';
 
 interface Props {
@@ -88,7 +88,7 @@ export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
             <Skeleton width="60%" height={20} />
           </View>
         ) : verse ? (
-          <SanskritText size={20}>{bindClosing(verse.slok)}</SanskritText>
+          <ShlokaLines lines={shlokaLines(verse.slok)} size={20} color={colors.accent} />
         ) : (
           <Txt variant="small" center>
             The shloka text is not available right now, but the chanting still plays.

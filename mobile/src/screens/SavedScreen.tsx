@@ -18,7 +18,7 @@ import { verseRefLabel } from '@shared/sanskrit.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { formatDate } from '../components/common.tsx';
 import { NoteCard, NoteEditor } from '../components/Notes.tsx';
-import { Button, Card, ConfirmDialog, EmptyState, IconButton, PageHeader, Screen, Segmented, Select, Txt } from '../components/ui.tsx';
+import { Button, Card, ConfirmDialog, EmptyState, IconButton, Screen, Segmented, Select, Txt } from '../components/ui.tsx';
 
 type Tab = 'bookmarks' | 'notes';
 
@@ -49,7 +49,6 @@ export default function SavedScreen({ route }: BottomTabScreenProps<TabParamList
 
   return (
     <Screen>
-      <PageHeader title="Saved" subtitle="Your bookmarks and personal notes, stored on this device" />
       <Segmented
         label="Saved section"
         value={active}

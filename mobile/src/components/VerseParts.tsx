@@ -7,12 +7,13 @@ import { RECITATION_FAILED_MESSAGE, RECITATION_FALLBACK_NOTE, RECITATION_NOT_SAV
 import type { RecitationFallback, SpeechSource, SpeechSpeed } from '@shared/audio.ts';
 import { LANG_LABEL, LANG_NATIVE_LABEL } from '@shared/authors.ts';
 import { verseRefLabel } from '@shared/sanskrit.ts';
-import { bindClosing } from '@shared/text.ts';
+import { bindClosing, shlokaLines } from '@shared/text.ts';
 import type { ContentEntry } from '@shared/verseContent.ts';
 import { getCommentaryGroups, primaryTranslation } from '@shared/verseContent.ts';
 import { MACHINE_TRANSLATION_LABEL } from '@shared/gujarati.ts';
 import type { GujaratiState } from '../hooks/useContent.ts';
 import { useAudioPlayer } from '../hooks/useAudioPlayer.ts';
+import { HeroTone } from '../theme/ThemeContext.tsx';
 import { AUDIO_SOURCE } from '../lib/audioLibrary.ts';
 import { AudioControls } from './AudioPlayer.tsx';
 import { useSpeech } from '../hooks/useSpeech.ts';
@@ -29,6 +30,30 @@ export function SanskritText({ children, color, size = 22 }: { children: string;
   const fontSize = size * sanskritScale;
   return (
     <Text style={{ color: color ?? colors.accent, fontSize, lineHeight: fontSize * 1.75, fontFamily: FONT.sanskrit, textAlign: 'center' }}>{children}</Text>
+  );
+}
+
+/**
+ * A shloka shown one line (pada) per row. Each line shrinks to fit the card instead of wrapping, so the
+ * verse never breaks in the middle of a line.
+ */
+export function ShlokaLines({ lines, color, size = 22, activeLine = -1 }: { lines: readonly string[]; color?: string; size?: number; activeLine?: number }) {
+  const { colors, sanskritScale } = useTheme();
+  const fontSize = size * sanskritScale;
+  return (
+    <View style={{ alignSelf: 'stretch' }}>
+      {lines.map((line, i) => (
+        <Text
+          key={i}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          style={{ color: i === activeLine ? colors.gold : (color ?? colors.text), fontSize, lineHeight: fontSize * 1.65, fontFamily: FONT.sanskrit, textAlign: 'center' }}
+        >
+          {line}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -50,22 +75,29 @@ export function Pill({ children }: { children: string }) {
   );
 }
 
-export function SlokaCard({ verse, showTransliteration }: { verse: Verse; showTransliteration: boolean }) {
+function SlokaCardBody({ verse, showTransliteration }: { verse: Verse; showTransliteration: boolean }) {
   const { colors } = useTheme();
   return (
-    <Card style={{ borderLeftWidth: 4, borderLeftColor: colors.accent, gap: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
-      <Txt variant="accent" style={{ fontFamily: FONT.sanskrit, lineHeight: 20 }}>
+    <Card style={{ borderColor: 'transparent', borderRadius: 24, padding: 20, gap: 14 }}>
+      <Txt variant="accent" style={{ fontFamily: FONT.sanskrit, lineHeight: 20, textAlign: 'center' }}>
         {verseRefLabel(verse.chapter, verse.verse)}
       </Txt>
-      <View style={{ paddingVertical: 4 }}>
-        <SanskritText>{bindClosing(verse.slok)}</SanskritText>
-      </View>
+      <ShlokaLines lines={shlokaLines(verse.slok)} size={24} />
       {showTransliteration && verse.transliteration ? (
-        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16 }}>
-          <Text style={{ color: colors.textSecondary, fontStyle: 'italic', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{bindClosing(verse.transliteration)}</Text>
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14 }}>
+          <Text style={{ color: colors.textSecondary, fontStyle: 'italic', fontSize: 13, lineHeight: 20, textAlign: 'center' }}>{bindClosing(verse.transliteration)}</Text>
         </View>
       ) : null}
     </Card>
+  );
+}
+
+/** The verse on the teal hero card: one line per row, cream text, transliteration underneath. */
+export function SlokaCard({ verse, showTransliteration }: { verse: Verse; showTransliteration: boolean }) {
+  return (
+    <HeroTone>
+      <SlokaCardBody verse={verse} showTransliteration={showTransliteration} />
+    </HeroTone>
   );
 }
 
