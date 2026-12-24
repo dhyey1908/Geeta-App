@@ -6,7 +6,8 @@ import type { AppSettings, FontSize, ThemePreference, TranslationLanguage } from
 import { APP_NAME, APP_VERSION } from '@shared/constants.ts'
 import { FONT_SIZES, FONT_SIZE_LABEL, THEME_LABEL, THEME_PREFERENCES } from '@shared/settings.ts'
 import { formatReminderTime, parseTimeInput, toTimeInputValue } from '@shared/reminders.ts'
-import { ATTRIBUTION_LINES, DATA_SOURCE, TRANSLATION_SERVICE } from '@shared/about.ts'
+import { DATA_SOURCE, TRANSLATION_SERVICE, attributionLines } from '@shared/about.ts'
+import { AUDIO_SOURCE } from '../lib/audioLibrary.ts'
 import { overallProgress } from '@shared/progress.ts'
 import { localDateKey } from '@shared/daily.ts'
 import { loadDailyShloka, kv } from '../services/index.ts'
@@ -215,7 +216,7 @@ export default function SettingsPage() {
         <div>
           <h3 className="font-sans text-xs font-medium uppercase tracking-wider text-muted">Credits</h3>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-            {ATTRIBUTION_LINES.map((l) => (
+            {attributionLines(AUDIO_SOURCE.padded).map((l) => (
               <li key={l}>{l}</li>
             ))}
           </ul>

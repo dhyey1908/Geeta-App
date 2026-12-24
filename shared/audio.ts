@@ -3,7 +3,8 @@
 // decides WHAT is spoken and WITH WHICH voice lives here so it is tested once.
 
 import type { TranslationLanguage, Verse } from './types.ts';
-import { RECITATION_BASE_URL, isValidVerseRef } from './constants.ts';
+import { RECITATION_BASE_URL } from './constants.ts';
+import { audioUrlFor } from './player.ts';
 import { primaryTranslation } from './verseContent.ts';
 import { stripVerseMarker } from './text.ts';
 
@@ -27,8 +28,7 @@ export const SPEECH_RATE: Record<SpeechSpeed, number> = { slow: 0.7, normal: 0.9
 
 /** URL of the chanting recording for a verse, or null when the reference is not a real verse. */
 export function recitationUrl(chapter: number, verse: number, baseUrl: string = RECITATION_BASE_URL): string | null {
-  if (!isValidVerseRef(chapter, verse)) return null;
-  return `${baseUrl.replace(/\/+$/u, '')}/${chapter}/${verse}.mp3`;
+  return audioUrlFor(chapter, verse, { baseUrl, padded: false });
 }
 
 /** Playback speed for recordings. Players keep the pitch, so slow stays natural. */

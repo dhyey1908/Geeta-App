@@ -7,7 +7,8 @@ import type { AppSettings, FontSize, ThemePreference, TranslationLanguage } from
 import { APP_NAME, APP_VERSION } from '@shared/constants.ts';
 import { FONT_SIZES, FONT_SIZE_LABEL, THEME_LABEL, THEME_PREFERENCES } from '@shared/settings.ts';
 import { clampTime, formatReminderTime } from '@shared/reminders.ts';
-import { ATTRIBUTION_LINES, DATA_SOURCE, TRANSLATION_SERVICE } from '@shared/about.ts';
+import { DATA_SOURCE, TRANSLATION_SERVICE, attributionLines } from '@shared/about.ts';
+import { AUDIO_SOURCE } from '../lib/audioLibrary.ts';
 import { overallProgress } from '@shared/progress.ts';
 import { useProgress, useSettings } from '../hooks/useStore.ts';
 import { useRootNav } from '../navigation/types.ts';
@@ -230,7 +231,7 @@ export default function SettingsScreen() {
         </View>
         <View style={{ gap: 4 }}>
           <Txt variant="label">Credits</Txt>
-          {ATTRIBUTION_LINES.map((l) => (
+          {attributionLines(AUDIO_SOURCE.padded).map((l) => (
             <Txt key={l} variant="muted">
               • {l}
             </Txt>

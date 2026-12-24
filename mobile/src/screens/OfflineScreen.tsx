@@ -8,6 +8,7 @@ import { useChapters } from '../hooks/useContent.ts';
 import { useDownloads, useOnline } from '../hooks/useStore.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { formatBytes } from '../components/common.tsx';
+import { AudioLibrarySection } from '../components/AudioPlayer.tsx';
 import { Button, Card, ConfirmDialog, IconButton, PageHeader, ProgressBar, Screen, Txt } from '../components/ui.tsx';
 
 export default function OfflineScreen() {
@@ -100,6 +101,8 @@ export default function OfflineScreen() {
           );
         })}
       </View>
+
+      <AudioLibrarySection chapterNames={Object.fromEntries(chapters.map((c) => [c.chapter_number, c.name]))} />
 
       <Txt variant="tiny">{OFFLINE_LICENSE_NOTE} Verses you simply read are also saved automatically.</Txt>
 

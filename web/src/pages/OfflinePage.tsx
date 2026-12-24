@@ -7,6 +7,7 @@ import { OFFLINE_LICENSE_NOTE } from '@shared/about.ts'
 import { useChapters } from '../hooks/useContent.ts'
 import { useDownloads, useOnline } from '../hooks/useStore.ts'
 import { formatBytes } from '../components/common.tsx'
+import { AudioLibrarySection } from '../components/AudioPlayer.tsx'
 import { Button, Card, ConfirmDialog, IconButton, PageHeader, ProgressBar } from '../components/ui.tsx'
 
 export default function OfflinePage() {
@@ -117,6 +118,8 @@ export default function OfflinePage() {
           )
         })}
       </ul>
+
+      <AudioLibrarySection chapterNames={Object.fromEntries(chapters.map((c) => [c.chapter_number, c.name]))} />
 
       <p className="text-xs text-muted">{OFFLINE_LICENSE_NOTE} Verses you simply read are also saved automatically.</p>
 

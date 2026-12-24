@@ -1,6 +1,8 @@
 // Central configuration shared by both apps: API endpoints, validated dataset
 // counts, cache versions and every persisted storage key.
 
+import { SOURCE_VERSE_OFFSET } from './numbering.ts';
+
 export const APP_NAME = 'Geeta Slok';
 export const APP_VERSION = '1.1.0';
 export const API_BASE_URL = 'https://vedicscriptures.github.io';
@@ -9,18 +11,19 @@ export const MYMEMORY_URL = 'https://api.mymemory.translated.net/get';
 export const RECITATION_BASE_URL = 'https://raw.githubusercontent.com/gita/gita/main/data/verse_recitation';
 
 /**
- * Verses per chapter. Verified against `${API_BASE_URL}/chapters` on 2026-12-01
- * (18 chapters, 701 verses). The runtime also validates the live API response
- * against these numbers and falls back to them if the response is malformed.
+ * Verses per chapter in the Gita Press (Gorakhpur) numbering: 18 chapters, 700 verses.
+ * Chapter 13 has 34 here; the API counts Arjuna's unnumbered opening question as a 35th
+ * (see numbering.ts, which translates between the two).
  */
 export const CHAPTER_VERSE_COUNTS: readonly number[] = [
-  47, 72, 43, 42, 29, 47, 30, 28, 34, 42, 55, 20, 35, 27, 20, 24, 28, 78,
+  47, 72, 43, 42, 29, 47, 30, 28, 34, 42, 55, 20, 34, 27, 20, 24, 28, 78,
 ];
 export const TOTAL_CHAPTERS = CHAPTER_VERSE_COUNTS.length;
 export const TOTAL_VERSES = CHAPTER_VERSE_COUNTS.reduce((a, b) => a + b, 0);
 
 /** Bump when the shape of stored verses changes; older rows are purged on init. */
-export const CONTENT_VERSION = 1;
+/** 2: verses are stored in Gita Press numbering (chapter 13 has 34 verses). */
+export const CONTENT_VERSION = 2;
 
 export const NETWORK_TIMEOUT_MS = 15000;
 export const DOWNLOAD_CONCURRENCY = 4;
@@ -42,7 +45,8 @@ export const STORAGE_KEYS = {
 } as const;
 
 export function gujaratiCacheKey(chapter: number, verse: number): string {
-  return `${STORAGE_KEYS.gujaratiPrefix}${chapter}_${verse}`;
+  // Chapters whose numbering differs from the source get their own keys, so Gujarati text saved under the old numbering is never shown on the wrong verse.
+  return `${STORAGE_KEYS.gujaratiPrefix}${chapter}_${verse}${SOURCE_VERSE_OFFSET[chapter] ? '_gp' : ''}`;
 }
 
 export function verseCount(chapter: number, counts: readonly number[] = CHAPTER_VERSE_COUNTS): number {

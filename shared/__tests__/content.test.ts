@@ -5,6 +5,7 @@ import { createGujaratiService, isUsableGujarati } from '../gujarati.ts';
 import { ContentError, chapterStatus, createContentService, createDownloadManager, validateChapters } from '../content.ts';
 import type { ContentStore } from '../content.ts';
 import { CHAPTER_VERSE_COUNTS, gujaratiCacheKey } from '../constants.ts';
+import { sourceVerseCount } from '../numbering.ts';
 import { utf8Length } from '../text.ts';
 import { CARD_TEMPLATES, buildShareText, composeCardContent, fitFontSize, limitCardTranslation } from '../share.ts';
 import { extractEntries, getCommentaryGroups, primaryTranslation } from '../verseContent.ts';
@@ -170,7 +171,7 @@ function verseFor(c: number, v: number): Verse {
 function chaptersPayload(): Chapter[] {
   return CHAPTER_VERSE_COUNTS.map((n, i) => ({
     chapter_number: i + 1,
-    verses_count: n,
+    verses_count: sourceVerseCount(i + 1, n), // the API counts chapter 13 as 35
     name: `n${i}`,
     translation: 't',
     transliteration: 'tr',
@@ -270,14 +271,14 @@ test('download manager: resumes, avoids duplicates, reports progress, cancel, de
   mgr.cancel();
   await run;
   const partial = mgr.getState().available[13] ?? 0;
-  assert.ok(partial < 35, `cancel should stop early (had ${partial})`);
+  assert.ok(partial < 34, `cancel should stop early (had ${partial})`);
   fetched.length = 0;
   await mgr.downloadChapter(13);
-  assert.equal(mgr.getState().available[13], 35);
-  assert.equal(fetched.length, 35 - partial);
+  assert.equal(mgr.getState().available[13], 34); // Gita Press numbering: chapter 13 has 34 verses
+  assert.equal(fetched.length, 34 - partial);
 
   const usage = await store.getUsage();
-  assert.ok(usage.verses >= 35);
+  assert.ok(usage.verses >= 34);
   await mgr.clearAll();
   assert.equal(mgr.getState().usage.verses, 0);
 });

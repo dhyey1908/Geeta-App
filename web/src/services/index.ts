@@ -7,6 +7,7 @@ import { createProgressStore } from '@shared/progress.ts'
 import { createSearchIndex, loadSearchHistory } from '@shared/search.ts'
 import { createSettingsStore } from '@shared/settings.ts'
 import { loadDailyShloka } from '@shared/daily.ts'
+import { migrateNumbering } from '@shared/numberingMigration.ts'
 import { createLocalStorageKV } from '../storage/kv.ts'
 import { createIndexedDbContentStore } from '../storage/contentStore.ts'
 
@@ -32,6 +33,8 @@ export const progressStore = createProgressStore(kv)
 
 /** Hydrate persisted state, open the content store and start the background search index. */
 export async function initServices(): Promise<void> {
+  // Data saved before Gita Press numbering moves to the new chapter 13 verse numbers before anything reads it.
+  await migrateNumbering(kv).catch((err) => console.warn('[init] numbering migration', err))
   await Promise.all([
     settingsStore.hydrate(),
     bookmarksStore.hydrate(),

@@ -6,7 +6,7 @@ export default function ReadPage() {
   const { chapters, loading, error, retry } = useChapters()
   return (
     <div>
-      <PageHeader tab title="Read" subtitle="The 18 chapters, 701 verses" />
+      <PageHeader tab title="Read" subtitle="The 18 chapters, 700 verses" />
       <div className="mb-4">
         <ReadingProgressStrip />
       </div>

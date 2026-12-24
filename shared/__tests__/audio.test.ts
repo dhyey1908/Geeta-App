@@ -74,13 +74,13 @@ test('recitationUrl builds {base}/{chapter}/{verse}.mp3 and rejects verses that 
   assert.equal(recitationUrl(1, 1, 'https://cdn.example.com/chant'), 'https://cdn.example.com/chant/1/1.mp3');
 });
 
-test('recitationUrl gives one distinct URL for each of the 701 verses', () => {
+test('recitationUrl gives one distinct URL for each of the 700 verses', () => {
   const urls = new Set<string>();
   CHAPTER_VERSE_COUNTS.forEach((count, i) => {
     for (let v = 1; v <= count; v++) urls.add(recitationUrl(i + 1, v) as string);
   });
   assert.equal(urls.size, TOTAL_VERSES);
-  assert.equal(TOTAL_VERSES, 701);
+  assert.equal(TOTAL_VERSES, 700);
 });
 
 test('recording speeds: slow is slower than normal, normal is untouched', () => {

@@ -7,7 +7,7 @@ export default function ReadScreen() {
   return (
     <Screen style={{ gap: 8 }}>
       <Txt variant="muted" style={{ marginBottom: 8 }}>
-        The 18 chapters, 701 verses
+        The 18 chapters, 700 verses
       </Txt>
       <ReadingProgressStrip />
       {loading ? <ChaptersSkeleton count={6} /> : error ? <ErrorState message={error} onRetry={retry} offline /> : chapters.map((c) => <ReadChapterCard key={c.chapter_number} chapter={c} />)}

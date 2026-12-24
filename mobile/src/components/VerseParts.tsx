@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
 import { ChevronDown, Play, RefreshCw, Sparkles, Square, Volume2 } from 'lucide-react-native';
 import type { AuthorKey, TranslationLanguage, Verse } from '@shared/types.ts';
-import { RECITATION_FALLBACK_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, recitationUrl, speechText } from '@shared/audio.ts';
+import { RECITATION_FALLBACK_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, speechText } from '@shared/audio.ts';
 import type { RecitationFallback, SpeechSource, SpeechSpeed } from '@shared/audio.ts';
 import { LANG_LABEL, LANG_NATIVE_LABEL } from '@shared/authors.ts';
 import { verseRefLabel } from '@shared/sanskrit.ts';
@@ -11,8 +11,12 @@ import type { ContentEntry } from '@shared/verseContent.ts';
 import { getCommentaryGroups, primaryTranslation } from '@shared/verseContent.ts';
 import { MACHINE_TRANSLATION_LABEL } from '@shared/gujarati.ts';
 import type { GujaratiState } from '../hooks/useContent.ts';
-import { useRecitation } from '../hooks/useRecitation.ts';
+import { useAudioPlayer } from '../hooks/useAudioPlayer.ts';
+import { AUDIO_SOURCE } from '../lib/audioLibrary.ts';
+import { AudioControls } from './AudioPlayer.tsx';
 import { useSpeech } from '../hooks/useSpeech.ts';
+import { audioUrlFor, consumeAutoplay, neighbourVerse, requestAutoplay } from '@shared/player.ts';
+import type { VerseRef } from '@shared/player.ts';
 import { useOnline } from '../hooks/useStore.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { FONT } from '../theme/fonts.ts';
@@ -118,11 +122,11 @@ export function GujaratiCard({ state, onRetry }: { state: GujaratiState; onRetry
  * Listen to the verse. Sanskrit streams a recorded chanting; if that is offline or fails, and for
  * Hindi and Gujarati, the device's text-to-speech reads the text. Only one of them plays at a time.
  */
-export function ListenCard({ verse, gujarati }: { verse: Verse; gujarati: GujaratiState }) {
+export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; gujarati: GujaratiState; onNavigate?: (ref: VerseRef) => void }) {
   const { colors } = useTheme();
   const { state, play, stop } = useSpeech();
-  const recitation = useRecitation();
   const online = useOnline();
+  const player = useAudioPlayer(verse.chapter, verse.verse, onNavigate);
   const [source, setSource] = useState<SpeechSource>('sa');
   const [speed, setSpeed] = useState<SpeechSpeed>('normal');
   const [fallback, setFallback] = useState<RecitationFallback | null>(null);
@@ -131,41 +135,53 @@ export function ListenCard({ verse, gujarati }: { verse: Verse; gujarati: Gujara
   const sources = availableSpeechSources(verse, guText !== null);
   const active: SpeechSource = sources.includes(source) ? source : 'sa';
   const text = speechText(verse, active, guText);
-  const url = active === 'sa' ? recitationUrl(verse.chapter, verse.verse) : null;
+  const recording = active === 'sa' && audioUrlFor(verse.chapter, verse.verse, AUDIO_SOURCE) !== null;
   const speaking = state.status === 'speaking';
-  const loading = recitation.state.status === 'loading';
-  const busy = speaking || loading || recitation.state.status === 'playing';
 
-  const stopAll = () => {
-    stop();
-    recitation.stop();
+  const prev = neighbourVerse(verse.chapter, verse.verse, -1);
+  const next = neighbourVerse(verse.chapter, verse.verse, 1);
+  // Stepping to another shloka while listening keeps listening on the new one.
+  const step = (ref: VerseRef | null) => {
+    if (!ref || !onNavigate) return;
+    if (player.status === 'playing' || player.status === 'loading') requestAutoplay(ref.chapter, ref.verse);
+    onNavigate(ref);
   };
 
-  const start = async () => {
+  const startRecording = async () => {
     stop();
     setFallback(null);
-    if (url && online) {
-      const result = await recitation.play(url, speed);
-      if (result !== 'failed') return;
-      setFallback('unavailable');
-    } else if (url) {
-      setFallback('offline');
-    }
+    const result = await player.play();
+    if (result !== 'failed') return;
+    setFallback(online ? 'unavailable' : 'offline');
     if (text) void play(text, active, speed);
   };
+  const startRecordingRef = useRef(startRecording);
+  startRecordingRef.current = startRecording;
 
-  // Changing what or how fast to play applies from the next press of Play.
-  const pick = <T,>(set: (v: T) => void) => (v: T) => {
-    if (busy) stopAll();
-    set(v);
+  // Automatic chapter playback arrives here from the previous shloka and starts at once.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (consumeAutoplay(verse.chapter, verse.verse)) void startRecordingRef.current();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [verse.chapter, verse.verse]);
+
+  const changeSource = (s: SpeechSource) => {
+    stop();
+    player.stop();
+    setFallback(null);
+    setSource(s);
+  };
+  const changeSpeed = (s: SpeechSpeed) => {
+    stop();
+    setSpeed(s);
   };
 
   const note = [speaking && fallback ? RECITATION_FALLBACK_NOTE[fallback] : '', speaking ? state.note : ''].filter(Boolean).join(' ');
-  const error = recitation.state.status === 'error' ? recitation.state.message : state.status === 'error' ? state.message : null;
-  const disabled = !text && !url;
+  const error = recording ? null : state.status === 'error' ? state.message : null;
 
   return (
-    <Card style={{ gap: 8 }}>
+    <Card style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Volume2 size={20} strokeWidth={1.75} color={colors.accent} />
@@ -173,54 +189,71 @@ export function ListenCard({ verse, gujarati }: { verse: Verse; gujarati: Gujara
             Listen
           </Txt>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={busy ? 'Stop playing' : url ? 'Play the chanted recording' : `Read the ${SPEECH_SOURCE_LABEL[active]} text aloud`}
-          accessibilityState={{ disabled, busy: loading }}
-          disabled={disabled}
-          onPress={() => (busy ? stopAll() : void start())}
-          style={({ pressed }) => ({
-            minHeight: 36,
-            borderRadius: 18,
-            paddingHorizontal: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 4,
-            backgroundColor: colors.accent,
-            opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
-          })}
-        >
-          {loading ? (
-            <ActivityIndicator size="small" color={colors.onAccent} />
-          ) : busy ? (
-            <Square size={16} color={colors.onAccent} fill={colors.onAccent} />
-          ) : (
-            <Play size={16} color={colors.onAccent} fill={colors.onAccent} />
-          )}
-          <Text style={{ color: colors.onAccent, fontSize: 12, fontWeight: '500' }}>{loading ? 'Loading…' : busy ? 'Stop' : 'Play'}</Text>
-        </Pressable>
+        {!recording ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={speaking ? 'Stop playing' : `Read the ${SPEECH_SOURCE_LABEL[active]} text aloud`}
+            accessibilityState={{ disabled: !text }}
+            disabled={!text}
+            onPress={() => (speaking ? stop() : void play(text, active, speed))}
+            style={({ pressed }) => ({
+              minHeight: 36,
+              borderRadius: 18,
+              paddingHorizontal: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              backgroundColor: colors.accent,
+              opacity: !text ? 0.5 : pressed ? 0.85 : 1,
+            })}
+          >
+            {speaking ? <Square size={16} color={colors.onAccent} fill={colors.onAccent} /> : <Play size={16} color={colors.onAccent} fill={colors.onAccent} />}
+            <Text style={{ color: colors.onAccent, fontSize: 12, fontWeight: '500' }}>{speaking ? 'Stop' : 'Play'}</Text>
+          </Pressable>
+        ) : null}
       </View>
       <Segmented<SpeechSource>
         label="Listen in"
         value={active}
-        onChange={pick(setSource)}
+        onChange={changeSource}
         options={sources.map((s) => ({ value: s, label: SPEECH_SOURCE_LABEL[s] }))}
       />
-      <Segmented<SpeechSpeed>
-        label="Playback speed"
-        value={speed}
-        onChange={pick(setSpeed)}
-        options={(['slow', 'normal'] as const).map((s) => ({ value: s, label: SPEECH_SPEED_LABEL[s] }))}
-      />
+      {recording ? (
+        <>
+          <AudioControls
+            player={player}
+            chapter={verse.chapter}
+            onPlay={() => void startRecording()}
+            onPrev={onNavigate && prev ? () => step(prev) : undefined}
+            onNext={onNavigate && next ? () => step(next) : undefined}
+          />
+          {speaking ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderRadius: 10, backgroundColor: colors.surfaceAlt, padding: 10 }}>
+              <Txt variant="tiny" style={{ flex: 1 }}>
+                {note || 'Reading aloud with your device’s voice.'}
+              </Txt>
+              <Pressable accessibilityRole="button" accessibilityLabel="Stop reading aloud" onPress={stop} style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accent }}>
+                <Square size={14} color={colors.onAccent} fill={colors.onAccent} />
+                <Text style={{ color: colors.onAccent, fontSize: 12, fontWeight: '500' }}>Stop</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </>
+      ) : (
+        <Segmented<SpeechSpeed>
+          label="Playback speed"
+          value={speed}
+          onChange={changeSpeed}
+          options={(['slow', 'normal'] as const).map((s) => ({ value: s, label: SPEECH_SPEED_LABEL[s] }))}
+        />
+      )}
       {error ? (
         <Txt variant="small" style={{ color: colors.danger }} accessibilityRole="alert">
           {error}
         </Txt>
-      ) : note ? (
+      ) : !recording && note ? (
         <Txt variant="tiny">{note}</Txt>
-      ) : recitation.state.status === 'playing' ? (
-        <Txt variant="tiny">Playing the chanted recording.</Txt>
-      ) : active === 'gu' ? (
+      ) : !recording && active === 'gu' ? (
         <Txt variant="tiny">{SPEECH_FALLBACK_NOTE.gu}</Txt>
       ) : null}
     </Card>

@@ -8,6 +8,7 @@
 import type { Chapter, Verse } from './types.ts';
 import type { KeyValueStore } from './storage.ts';
 import { readJSON } from './storage.ts';
+import { renumberVerseMarker, sourceVerseCount, toSourceVerse } from './numbering.ts';
 import {
   API_BASE_URL,
   CHAPTER_VERSE_COUNTS,
@@ -45,6 +46,24 @@ export class ContentError extends Error {
   }
 }
 
+/**
+ * A source verse in app (Gita Press) numbering: the verse number and the verse marker printed at the end
+ * of the Sanskrit and transliteration ("||१३-३||") are rewritten so they agree with the number on screen.
+ */
+export function toAppVerse(data: Verse, chapter: number, verse: number, sourceVerse: number): Verse {
+  if (verse === sourceVerse) return data;
+  const out: Verse = {
+    ...data,
+    verse,
+    _id: `BG${chapter}.${verse}`,
+    slok: renumberVerseMarker(data.slok, chapter, sourceVerse, verse),
+    transliteration: typeof data.transliteration === 'string' ? renumberVerseMarker(data.transliteration, chapter, sourceVerse, verse) : data.transliteration,
+  };
+  const iast = (data as { iast?: unknown }).iast;
+  if (typeof iast === 'string') (out as { iast?: string }).iast = renumberVerseMarker(iast, chapter, sourceVerse, verse);
+  return out;
+}
+
 export function isVerse(value: unknown): value is Verse {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
@@ -63,9 +82,23 @@ export function validateChapters(data: unknown): Chapter[] | null {
   return data as Chapter[];
 }
 
-/** True when the API's verse counts equal the validated constants. */
+/** Chapter titles where the source differs from the name Gita Press gives the chapter. */
+export const CHAPTER_NAME_OVERRIDES: Readonly<Record<number, Pick<Chapter, 'name' | 'translation' | 'transliteration'>>> = {
+  6: { name: 'आत्मसंयमयोगः', translation: 'Atma Sanyama Yoga', transliteration: 'Ātma Saṁyama Yog' },
+};
+
+/** The chapter list in the app's (Gita Press) numbering and titles, whatever the source says. */
+export function normalizeChapters(chapters: readonly Chapter[]): Chapter[] {
+  return chapters.map((c, i) => ({
+    ...c,
+    ...CHAPTER_NAME_OVERRIDES[c.chapter_number],
+    verses_count: CHAPTER_VERSE_COUNTS[i] ?? c.verses_count,
+  }));
+}
+
+/** True when the source's verse counts equal the validated constants (allowing for the source's own numbering). */
 export function matchesKnownCounts(chapters: readonly Chapter[]): boolean {
-  return chapters.every((c, i) => c.verses_count === CHAPTER_VERSE_COUNTS[i]);
+  return chapters.every((c, i) => c.verses_count === sourceVerseCount(i + 1, CHAPTER_VERSE_COUNTS[i]));
 }
 
 interface ChaptersCacheEntry {
@@ -129,13 +162,15 @@ export function createContentService(options: ContentServiceOptions): ContentSer
   async function readChaptersCache(): Promise<Chapter[] | null> {
     const raw = (await readJSON(kv, STORAGE_KEYS.chaptersCache)) as ChaptersCacheEntry | null;
     if (!raw || raw.version !== CONTENT_VERSION) return null;
-    return validateChapters(raw.chapters);
+    const valid = validateChapters(raw.chapters);
+    return valid ? normalizeChapters(valid) : null;
   }
 
   async function downloadChapters(): Promise<Chapter[]> {
-    const data = validateChapters(await fetchJSON('/chapters'));
-    if (!data) throw new ContentError('invalid', 'The chapter list from the Gita service was not in the expected format.');
-    if (!matchesKnownCounts(data)) console.warn('[content] API verse counts differ from the validated dataset');
+    const fetched = validateChapters(await fetchJSON('/chapters'));
+    if (!fetched) throw new ContentError('invalid', 'The chapter list from the Gita service was not in the expected format.');
+    if (!matchesKnownCounts(fetched)) console.warn('[content] API verse counts differ from the validated dataset');
+    const data = normalizeChapters(fetched);
     const entry: ChaptersCacheEntry = { version: CONTENT_VERSION, savedAt: Date.now(), chapters: data };
     try {
       await kv.setItem(STORAGE_KEYS.chaptersCache, JSON.stringify(entry));
@@ -204,12 +239,14 @@ export function createContentService(options: ContentServiceOptions): ContentSer
       for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt > 0) await sleep(retryBaseMs * 2 ** (attempt - 1));
         try {
-          const data = await fetchJSON(`/slok/${chapter}/${verse}`);
-          if (!isVerse(data) || data.chapter !== chapter || data.verse !== verse) {
+          const sourceVerse = toSourceVerse(chapter, verse);
+          const data = await fetchJSON(`/slok/${chapter}/${sourceVerse}`);
+          if (!isVerse(data) || data.chapter !== chapter || data.verse !== sourceVerse) {
             throw new ContentError('invalid', `The response for verse ${key} was not in the expected format.`);
           }
-          await storeVerse(data);
-          return data;
+          const appVerse = toAppVerse(data, chapter, verse, sourceVerse);
+          await storeVerse(appVerse);
+          return appVerse;
         } catch (err) {
           lastError = err;
           // 4xx / malformed responses will not improve on retry.

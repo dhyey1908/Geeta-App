@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
 import { BookOpen, Bookmark, CheckCircle2, Compass, Sparkles, StickyNote } from 'lucide-react-native';
@@ -6,6 +7,8 @@ import type { Chapter, DailyShloka } from '@shared/types.ts';
 import { CHAPTER_VERSE_COUNTS } from '@shared/constants.ts';
 import { SANSKRIT_LABELS as SA, adhyayaShort, shlokaCountLabel, verseRefLabel } from '@shared/sanskrit.ts';
 import { FONT } from '../theme/fonts.ts';
+import { CompactAudioPlayer } from './AudioPlayer.tsx';
+import { useAudioPlayer } from '../hooks/useAudioPlayer.ts';
 import { chapterProgress, continueTarget, overallProgress } from '@shared/progress.ts';
 import { primaryTranslation } from '@shared/verseContent.ts';
 import { truncate } from '@shared/text.ts';
@@ -16,6 +19,17 @@ import { SERIF, useTheme } from '../theme/ThemeContext.tsx';
 import { BookmarkButton, ShareButton } from './common.tsx';
 import { BodyText, SanskritText } from './VerseParts.tsx';
 import { Button, Card, ErrorState, ProgressBar, Skeleton, Txt } from './ui.tsx';
+
+/** Chanting audio for the Daily Shloka. */
+function DailyAudio({ chapter, verse }: { chapter: number; verse: number }) {
+  const player = useAudioPlayer(chapter, verse);
+  const [failed, setFailed] = useState(false);
+  const start = async () => {
+    setFailed(false);
+    if ((await player.play()) === 'failed') setFailed(true);
+  };
+  return <CompactAudioPlayer player={player} failed={failed} onPlay={() => void start()} />;
+}
 
 function DailyBody({ daily }: { daily: DailyShloka }) {
   const { colors } = useTheme();
@@ -62,6 +76,7 @@ function DailyBody({ daily }: { daily: DailyShloka }) {
           <View style={{ paddingVertical: 4 }}>
             <SanskritText>{verse.slok}</SanskritText>
           </View>
+          <DailyAudio key={`${verse.chapter}.${verse.verse}`} chapter={verse.chapter} verse={verse.verse} />
           {translation ? (
             <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16, gap: 4 }}>
               <BodyText lang={lang}>{truncate(translation, 260)}</BodyText>

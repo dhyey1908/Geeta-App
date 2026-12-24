@@ -205,3 +205,28 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Audio player progress slider: filled part uses the accent colour. */
+.audio-range {
+  background: linear-gradient(to right, var(--c-accent) var(--audio-fill, 0%), var(--c-border) var(--audio-fill, 0%));
+}
+.audio-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--c-accent);
+  border: 2px solid var(--c-bg);
+  box-shadow: 0 0 0 1px var(--c-accent);
+}
+.audio-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--c-accent);
+  border: 2px solid var(--c-bg);
+}
+.audio-range:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 4px;
+}

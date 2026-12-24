@@ -10,6 +10,7 @@ import { errorMessage } from '../hooks/useContent.ts'
 import { useBookmarks, useDownloads, useProgress } from '../hooks/useStore.ts'
 import { Card, ContextHeader, ErrorState, IconButton, ProgressBar, Skeleton, cx } from '../components/ui.tsx'
 import NotFoundPage from './NotFoundPage.tsx'
+import { ChapterListen } from '../components/ChapterListen.tsx'
 import { adhyayaLabel } from '@shared/sanskrit.ts'
 
 export default function ChapterPage() {
@@ -25,6 +26,7 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [showAll, setShowAll] = useState(false)
+  const [listening, setListening] = useState<number | null>(null)
   const { state: progress } = useProgress()
   const { isBookmarked } = useBookmarks()
   const { state: dl, manager } = useDownloads()
@@ -126,6 +128,8 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
           </div>
         </Card>
 
+        <ChapterListen chapter={chapterNum} total={chapter.verses_count} onActiveVerse={setListening} />
+
         <section aria-labelledby="verses-heading" className="flex flex-col gap-4">
           <h2 id="verses-heading" className="font-serif text-xl font-semibold">
             Select verse ({chapter.verses_count} verses)
@@ -136,14 +140,17 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
               const read = progress.completed[String(chapterNum)]?.includes(v) ?? false
               const marked = isBookmarked(chapterNum, v)
               const current = lastVerse === v
+              const heard = listening === v
               return (
                 <li key={v}>
                   <Link
                     to={`/verse/${chapterNum}/${v}`}
                     aria-label={`Verse ${v}${read ? ', read' : ''}${marked ? ', bookmarked' : ''}`}
                     aria-current={current ? 'true' : undefined}
+                    data-listening={heard ? 'true' : undefined}
                     className={cx(
                       'relative flex min-h-[52px] items-center justify-center rounded-tile border text-sm font-semibold tabular-nums transition-colors',
+                      heard && 'ring-2 ring-accent ring-offset-2 ring-offset-bg',
                       current
                         ? 'border-accent bg-accent text-on-accent'
                         : read

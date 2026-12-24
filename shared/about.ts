@@ -12,13 +12,29 @@ export const TRANSLATION_SERVICE = {
   note: 'Gujarati text is machine-translated from the Hindi translation through MyMemory’s free service. It is not a scholarly translation and may be inaccurate.',
 } as const;
 
-export const ATTRIBUTION_LINES: readonly string[] = [
+const BASE_ATTRIBUTION_LINES: readonly string[] = [
   'Sanskrit text and transliteration: Bhagavad Gita API.',
   'Hindi translation and commentary: Swami Ramsukhdas, as published by Gita Press, Gorakhpur (Sadhak Sanjivani).',
   'English translation: Swami Sivananda.',
-  'Sanskrit chanting recordings: the open-source gita/gita project (github.com/gita/gita, Unlicense), streamed on demand and never stored in the app.',
   'Life-wisdom verse selections and short reflections: curated for this app (editorial, not scripture).',
 ];
+
+/** Credit for the chanting recordings served by the public default host. */
+export const AUDIO_CREDIT_PUBLIC =
+  'Sanskrit chanting recordings: the open-source gita/gita project (github.com/gita/gita, Unlicense), streamed on demand.';
+
+/** Credit for the app's own audio library, built from the Bhagavad-Gita_Audio dataset. */
+export const AUDIO_CREDIT_LIBRARY =
+  'Sanskrit chanting recordings: the “Bhagavad-Gita_Audio” dataset by Dhruv Jaradi (huggingface.co/datasets/JDhruv14/Bhagavad-Gita_Audio), published under the Apache License 2.0 and converted to MP3 for streaming. See the dataset page for details of the recordings.';
+
+/** The credits list; the audio line depends on which audio host the app is configured to use. */
+export function attributionLines(libraryAudio: boolean): readonly string[] {
+  const lines = [...BASE_ATTRIBUTION_LINES];
+  lines.splice(3, 0, libraryAudio ? AUDIO_CREDIT_LIBRARY : AUDIO_CREDIT_PUBLIC);
+  return lines;
+}
+
+export const ATTRIBUTION_LINES: readonly string[] = attributionLines(false);
 
 export const OFFLINE_LICENSE_NOTE =
   'Offline copies are saved only in this device’s own storage for your personal reading. They are never bundled into the app or shared with anyone.';

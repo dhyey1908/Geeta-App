@@ -14,7 +14,8 @@ import type { ProgressState } from '../types.ts';
 
 test('dataset constants are consistent', () => {
   assert.equal(CHAPTER_VERSE_COUNTS.length, 18);
-  assert.equal(TOTAL_VERSES, 701);
+  assert.equal(TOTAL_VERSES, 700); // Gita Press numbering
+  assert.equal(CHAPTER_VERSE_COUNTS[12], 34);
 });
 
 test('bookmarks: no duplicates, toggle, sort and filter', () => {
@@ -63,7 +64,7 @@ test('progress: no double counting, accurate totals, continue target', () => {
   assert.equal(chapterProgress(p, 2).read, 2);
   assert.equal(chapterProgress(p, 2).total, 72);
   assert.equal(overallProgress(p).read, 2);
-  assert.equal(overallProgress(p).total, 701);
+  assert.equal(overallProgress(p).total, 700);
   assert.equal(overallProgress(p).completedChapters, 0);
 
   // complete chapter 12 (20 verses)
@@ -162,8 +163,9 @@ test('daily shloka: stable within a day, changes with the date, persisted', asyn
 
   assert.equal(localDateKey(new Date(2026, 0, 5)), '2026-01-05');
   assert.deepEqual(indexToVerse(0), { chapter: 1, verse: 1 });
-  assert.deepEqual(indexToVerse(700), { chapter: 18, verse: 78 });
-  assert.equal(verseToIndex({ chapter: 18, verse: 78 }), 700);
+  assert.deepEqual(indexToVerse(699), { chapter: 18, verse: 78 });
+  assert.deepEqual(indexToVerse(700), { chapter: 1, verse: 1 }); // wraps after the 700th shloka
+  assert.equal(verseToIndex({ chapter: 18, verse: 78 }), 699);
 });
 
 test('themes meet WCAG AA contrast for text and accents', () => {

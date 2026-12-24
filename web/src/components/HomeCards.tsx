@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Bookmark, CheckCircle2, Compass, Sparkles, StickyNote } from 'lucide-react'
 import type { Chapter, DailyShloka } from '@shared/types.ts'
@@ -9,7 +10,20 @@ import { truncate } from '@shared/text.ts'
 import { useDailyShloka, useGujarati, useVerse } from '../hooks/useContent.ts'
 import { useProgress, useSettings } from '../hooks/useStore.ts'
 import { BookmarkButton, ShareButton } from './common.tsx'
+import { CompactAudioPlayer } from './AudioPlayer.tsx'
+import { useAudioPlayer } from '../hooks/useAudioPlayer.ts'
 import { Card, ErrorState, ProgressBar, Skeleton } from './ui.tsx'
+
+/** Chanting audio for the Daily Shloka. */
+function DailyAudio({ chapter, verse }: { chapter: number; verse: number }) {
+  const player = useAudioPlayer(chapter, verse)
+  const [failed, setFailed] = useState(false)
+  const start = async () => {
+    setFailed(false)
+    if ((await player.play()) === 'failed') setFailed(true)
+  }
+  return <CompactAudioPlayer player={player} failed={failed} onPlay={() => void start()} />
+}
 
 function DailyBody({ daily }: { daily: DailyShloka }) {
   const { verse, loading, error, retry } = useVerse(daily.chapter, daily.verse)
@@ -50,6 +64,7 @@ function DailyBody({ daily }: { daily: DailyShloka }) {
           <p className="sanskrit py-2 text-center" lang="sa">
             {verse.slok}
           </p>
+          <DailyAudio key={`${verse.chapter}.${verse.verse}`} chapter={verse.chapter} verse={verse.verse} />
           {translation && (
             <div className="flex flex-col gap-1 border-t border-line pt-4">
               <p className="translation-text text-fg" lang={settings.preferredLanguage === 'en' ? 'en' : 'hi'}>

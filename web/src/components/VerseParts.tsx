@@ -1,16 +1,19 @@
-import { useState } from 'react'
-import { ChevronDown, Languages, Loader2, Play, RefreshCw, Sparkles, Square, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Languages, Play, RefreshCw, Sparkles, Square, Volume2 } from 'lucide-react'
 import type { AuthorKey, TranslationLanguage, Verse } from '@shared/types.ts'
-import { RECITATION_FALLBACK_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, recitationUrl, speechText } from '@shared/audio.ts'
+import { RECITATION_FALLBACK_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, speechText } from '@shared/audio.ts'
 import type { RecitationFallback, SpeechSource, SpeechSpeed } from '@shared/audio.ts'
 import { LANG_LABEL, LANG_NATIVE_LABEL } from '@shared/authors.ts'
 import type { ContentEntry } from '@shared/verseContent.ts'
 import { getCommentaryGroups, primaryTranslation } from '@shared/verseContent.ts'
 import { MACHINE_TRANSLATION_LABEL } from '@shared/gujarati.ts'
 import type { GujaratiState } from '../hooks/useContent.ts'
-import { useRecitation } from '../hooks/useRecitation.ts'
+import { useAudioPlayer } from '../hooks/useAudioPlayer.ts'
+import { AUDIO_SOURCE } from '../lib/audioLibrary.ts'
+import { AudioControls } from './AudioPlayer.tsx'
 import { useSpeech } from '../hooks/useSpeech.ts'
-import { useOnline } from '../hooks/useStore.ts'
+import { audioUrlFor, consumeAutoplay, neighbourVerse, requestAutoplay } from '@shared/player.ts'
+import type { VerseRef } from '@shared/player.ts'
 import { Button, Card, Segmented, Skeleton, cx } from './ui.tsx'
 import { verseRefLabel } from '@shared/sanskrit.ts'
 
@@ -89,10 +92,9 @@ export function GujaratiCard({ state, onRetry }: { state: GujaratiState; onRetry
  * Listen to the verse. Sanskrit streams a recorded chanting; if that is offline or fails, and for
  * Hindi and Gujarati, the browser's speech voices read the text. Only one of them plays at a time.
  */
-export function ListenCard({ verse, gujarati }: { verse: Verse; gujarati: GujaratiState }) {
+export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; gujarati: GujaratiState; onNavigate?: (ref: VerseRef) => void }) {
   const { state, play, stop, supported } = useSpeech()
-  const recitation = useRecitation()
-  const online = useOnline()
+  const player = useAudioPlayer(verse.chapter, verse.verse, onNavigate)
   const [source, setSource] = useState<SpeechSource>('sa')
   const [speed, setSpeed] = useState<SpeechSpeed>('normal')
   const [fallback, setFallback] = useState<RecitationFallback | null>(null)
@@ -101,57 +103,68 @@ export function ListenCard({ verse, gujarati }: { verse: Verse; gujarati: Gujara
   const sources = availableSpeechSources(verse, guText !== null)
   const active: SpeechSource = sources.includes(source) ? source : 'sa'
   const text = speechText(verse, active, guText)
-  const url = active === 'sa' ? recitationUrl(verse.chapter, verse.verse) : null
+  const recording = active === 'sa' && audioUrlFor(verse.chapter, verse.verse, AUDIO_SOURCE) !== null
   const speaking = state.status === 'speaking'
-  const loading = recitation.state.status === 'loading'
-  const busy = speaking || loading || recitation.state.status === 'playing'
-  const canPlay = supported || url !== null
+  const canPlay = supported || recording
 
-  const stopAll = () => {
-    stop()
-    recitation.stop()
+  const prev = neighbourVerse(verse.chapter, verse.verse, -1)
+  const next = neighbourVerse(verse.chapter, verse.verse, 1)
+  // Stepping to another shloka while listening keeps listening on the new one.
+  const step = (ref: VerseRef | null) => {
+    if (!ref || !onNavigate) return
+    if (player.status === 'playing' || player.status === 'loading') requestAutoplay(ref.chapter, ref.verse)
+    onNavigate(ref)
   }
 
-  const start = async () => {
+  const startRecording = async () => {
     stop()
     setFallback(null)
-    if (url && online) {
-      const result = await recitation.play(url, speed)
-      if (result !== 'failed') return
-      setFallback('unavailable')
-    } else if (url) {
-      setFallback('offline')
-    }
+    const result = await player.play()
+    if (result !== 'failed') return
+    setFallback(navigator.onLine ? 'unavailable' : 'offline')
     if (text && supported) void play(text, active, speed)
   }
+  const startRecordingRef = useRef(startRecording)
+  startRecordingRef.current = startRecording
 
-  // Changing what or how fast to play applies from the next press of Play.
-  const pick =
-    <T,>(set: (v: T) => void) =>
-    (v: T) => {
-      if (busy) stopAll()
-      set(v)
-    }
+  // Automatic chapter playback arrives here from the previous shloka and starts at once.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (consumeAutoplay(verse.chapter, verse.verse)) void startRecordingRef.current()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [verse.chapter, verse.verse])
+
+  const changeSource = (s: SpeechSource) => {
+    stop()
+    player.stop()
+    setFallback(null)
+    setSource(s)
+  }
+  const changeSpeed = (s: SpeechSpeed) => {
+    stop()
+    setSpeed(s)
+  }
 
   const note = [speaking && fallback ? RECITATION_FALLBACK_NOTE[fallback] : '', speaking ? state.note : ''].filter(Boolean).join(' ')
-  const error = recitation.state.status === 'error' ? recitation.state.message : state.status === 'error' ? state.message : null
+  const error = recording ? null : state.status === 'error' ? state.message : null
 
   return (
-    <Card className="flex flex-col gap-2">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1 font-sans text-base font-semibold">
           <Volume2 size={20} strokeWidth={1.75} className="text-accent" aria-hidden /> Listen
         </h2>
-        {canPlay && (
+        {canPlay && !recording && (
           <button
             type="button"
-            disabled={!text && !url}
-            aria-label={busy ? 'Stop playing' : url ? 'Play the chanted recording' : `Read the ${SPEECH_SOURCE_LABEL[active]} text aloud`}
-            onClick={() => (busy ? stopAll() : void start())}
+            disabled={!text}
+            aria-label={speaking ? 'Stop playing' : `Read the ${SPEECH_SOURCE_LABEL[active]} text aloud`}
+            onClick={() => (speaking ? stop() : void play(text, active, speed))}
             className="inline-flex min-h-9 items-center gap-1 rounded-full bg-accent px-4 text-xs font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            {loading ? <Loader2 size={16} className="animate-spin" aria-hidden /> : busy ? <Square size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-            {loading ? 'Loading…' : busy ? 'Stop' : 'Play'}
+            {speaking ? <Square size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+            {speaking ? 'Stop' : 'Play'}
           </button>
         )}
       </div>
@@ -159,17 +172,35 @@ export function ListenCard({ verse, gujarati }: { verse: Verse; gujarati: Gujara
         <p className="text-sm text-muted">This browser cannot read text aloud. Try Chrome, Edge or Safari, or use the mobile app.</p>
       ) : (
         <>
-          <Segmented<SpeechSource> label="Listen in" value={active} onChange={pick(setSource)} options={sources.map((s) => ({ value: s, label: SPEECH_SOURCE_LABEL[s] }))} />
-          <Segmented<SpeechSpeed> label="Playback speed" value={speed} onChange={pick(setSpeed)} options={(['slow', 'normal'] as const).map((s) => ({ value: s, label: SPEECH_SPEED_LABEL[s] }))} />
+          <Segmented<SpeechSource> label="Listen in" value={active} onChange={changeSource} options={sources.map((s) => ({ value: s, label: SPEECH_SOURCE_LABEL[s] }))} />
+          {recording ? (
+            <>
+              <AudioControls
+                player={player}
+                chapter={verse.chapter}
+                onPlay={() => void startRecording()}
+                onPrev={onNavigate && prev ? () => step(prev) : undefined}
+                onNext={onNavigate && next ? () => step(next) : undefined}
+              />
+              {speaking && (
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-alt px-3 py-2">
+                  <p className="text-xs text-muted">{note || 'Reading aloud with your device’s voice.'}</p>
+                  <button type="button" onClick={stop} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-xs font-medium text-on-accent">
+                    <Square size={14} aria-hidden /> Stop
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <Segmented<SpeechSpeed> label="Playback speed" value={speed} onChange={changeSpeed} options={(['slow', 'normal'] as const).map((s) => ({ value: s, label: SPEECH_SPEED_LABEL[s] }))} />
+          )}
           {error ? (
             <p role="alert" className="text-sm text-danger">
               {error}
             </p>
-          ) : note ? (
+          ) : !recording && note ? (
             <p className="text-xs text-muted">{note}</p>
-          ) : recitation.state.status === 'playing' ? (
-            <p className="text-xs text-muted">Playing the chanted recording.</p>
-          ) : active === 'gu' ? (
+          ) : !recording && active === 'gu' ? (
             <p className="text-xs text-muted">{SPEECH_FALLBACK_NOTE.gu}</p>
           ) : null}
         </>

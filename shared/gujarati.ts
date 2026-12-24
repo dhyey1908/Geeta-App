@@ -8,7 +8,7 @@
 //    and are never cached as a translation.
 //  * Concurrent requests for the same verse share one network call; transient failures
 //    are retried with exponential backoff; rate limiting triggers a cooldown.
-//  * Existing cache entries (key `bg_gu_<chapter>_<verse>`, plain string) are reused
+//  * Existing cache entries (key `bg_gu_<chapter>_<verse>`, plain string) are reused (chapter 13 uses `_gp` keys, see numbering.ts)
 //    after being validated.
 
 import type { KeyValueStore } from './storage.ts';
@@ -176,8 +176,10 @@ export function createGujaratiService(options: GujaratiServiceOptions): Gujarati
       const prefix = STORAGE_KEYS.gujaratiPrefix;
       for (const key of keys) {
         if (!key.startsWith(prefix)) continue;
-        const m = /^(\d+)_(\d+)$/.exec(key.slice(prefix.length));
+        const m = /^(\d+)_(\d+)(?:_gp)?$/.exec(key.slice(prefix.length));
         if (!m) continue;
+        // Entries saved under an older numbering (no longer the current key) are ignored.
+        if (gujaratiCacheKey(Number(m[1]), Number(m[2])) !== key) continue;
         const text = await getCached(Number(m[1]), Number(m[2]));
         if (text) out.push({ chapter: Number(m[1]), verse: Number(m[2]), text });
       }

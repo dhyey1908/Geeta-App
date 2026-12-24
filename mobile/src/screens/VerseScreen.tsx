@@ -130,7 +130,7 @@ function VerseView({ chapter, verseNum }: { chapter: number; verseNum: number })
               </Pressable>
             </View>
 
-            <ListenCard verse={verse} gujarati={gu.state} />
+            <ListenCard verse={verse} gujarati={gu.state} onNavigate={goto} />
 
             <TranslationsSection verse={verse} order={orderedTranslationLanguages(settings)} gujarati={gu.state} onRetryGujarati={gu.retry} />
             <CommentarySection key={`c-${chapter}.${verseNum}`} verse={verse} defaultAuthor={settings.commentaryAuthor} />

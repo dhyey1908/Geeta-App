@@ -8,6 +8,7 @@ import { TOTAL_CHAPTERS } from '@shared/constants.ts';
 import { chapterProgress } from '@shared/progress.ts';
 import { adhyayaLabel } from '@shared/sanskrit.ts';
 import { FONT } from '../theme/fonts.ts';
+import { ChapterListen } from '../components/ChapterListen.tsx';
 import { chapterStatus } from '@shared/content.ts';
 import { content } from '../services/index.ts';
 import { errorMessage } from '../hooks/useContent.ts';
@@ -111,6 +112,7 @@ function ChapterBody(props: {
   const { chapter, colors, status } = props;
   const navigation = useRootNav();
   const [showAll, setShowAll] = useState(false);
+  const [listening, setListening] = useState<number | null>(null);
   return (
     <Screen>
       <Card style={{ gap: 8, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
@@ -176,6 +178,8 @@ function ChapterBody(props: {
         </View>
       </Card>
 
+      <ChapterListen chapter={chapter.chapter_number} total={chapter.verses_count} onActiveVerse={setListening} />
+
       <View style={{ gap: 16, marginTop: 8 }}>
         <Txt variant="heading" accessibilityRole="header">
           Select verse ({chapter.verses_count} verses)
@@ -186,12 +190,13 @@ function ChapterBody(props: {
             const read = props.isRead(v);
             const marked = props.isMarked(v);
             const current = props.lastVerse === v;
+            const heard = listening === v;
             const fg = current ? colors.onAccent : read ? colors.accent : colors.text;
             return (
               <Pressable
                 key={v}
                 accessibilityRole="button"
-                accessibilityLabel={`Verse ${v}${read ? ', read' : ''}${marked ? ', bookmarked' : ''}`}
+                accessibilityLabel={`Verse ${v}${read ? ', read' : ''}${marked ? ', bookmarked' : ''}${heard ? ', now playing' : ''}`}
                 onPress={() => navigation.navigate('Verse', { chapter: chapter.chapter_number, verse: v })}
                 style={({ pressed }) => ({
                   width: '23%',
@@ -199,8 +204,8 @@ function ChapterBody(props: {
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: 10,
-                  borderWidth: current ? 0 : 1,
-                  borderColor: read ? colors.accent : colors.border,
+                  borderWidth: heard ? 2 : current ? 0 : 1,
+                  borderColor: heard ? colors.accent : read ? colors.accent : colors.border,
                   backgroundColor: current ? colors.accent : read ? colors.surfaceAlt : colors.surface,
                   opacity: pressed ? 0.8 : 1,
                 })}

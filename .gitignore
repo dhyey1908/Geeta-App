@@ -39,3 +39,6 @@ Thumbs.db
 *.njsproj
 *.sln
 *.swp
+
+# generated audio library (hosted separately, not committed)
+audio-out/
