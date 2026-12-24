@@ -62,15 +62,15 @@ function Tabs() {
         headerTitleStyle: { fontFamily: FONT.headline, fontSize: 20, color: colors.text },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarLabelStyle: { fontFamily: FONT.sanskrit, fontSize: 11 },
+        tabBarLabelStyle: { fontFamily: FONT.bodyMedium, fontSize: 11, letterSpacing: 0.3 },
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, borderTopWidth: 1 },
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ headerTitle: () => <BrandTitle />, title: SA.home, tabBarLabel: SA.home, tabBarIcon: icon(House) }} />
-      <Tab.Screen name="Read" component={ReadScreen} options={{ title: SA.read, tabBarLabel: SA.read, tabBarIcon: icon(BookOpen) }} />
-      <Tab.Screen name="Explore" component={ExploreScreen} options={{ title: SA.explore, tabBarLabel: SA.explore, tabBarIcon: icon(Compass) }} />
-      <Tab.Screen name="Saved" component={SavedScreen} options={{ title: SA.saved, tabBarLabel: SA.saved, tabBarIcon: icon(Bookmark) }} />
-      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: SA.settings, tabBarLabel: SA.settings, tabBarIcon: icon(Settings) }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ headerTitle: () => <BrandTitle />, title: 'Geeta Slok', tabBarLabel: 'Home', tabBarIcon: icon(House) }} />
+      <Tab.Screen name="Read" component={ReadScreen} options={{ tabBarIcon: icon(BookOpen) }} />
+      <Tab.Screen name="Explore" component={ExploreScreen} options={{ tabBarIcon: icon(Compass) }} />
+      <Tab.Screen name="Saved" component={SavedScreen} options={{ tabBarIcon: icon(Bookmark) }} />
+      <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarIcon: icon(Settings) }} />
     </Tab.Navigator>
   );
 }

@@ -7,11 +7,11 @@ import { useOnline } from '../hooks/useStore.ts'
 import { SANSKRIT_LABELS as SA } from '@shared/sanskrit.ts'
 
 const NAV: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
-  { to: '/', label: SA.home, icon: House, end: true },
-  { to: '/read', label: SA.read, icon: BookOpen },
-  { to: '/explore', label: SA.explore, icon: Compass },
-  { to: '/saved', label: SA.saved, icon: Bookmark },
-  { to: '/settings', label: SA.settings, icon: Settings },
+  { to: '/', label: 'Home', icon: House, end: true },
+  { to: '/read', label: 'Read', icon: BookOpen },
+  { to: '/explore', label: 'Explore', icon: Compass },
+  { to: '/saved', label: 'Saved', icon: Bookmark },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
 function Brand() {
