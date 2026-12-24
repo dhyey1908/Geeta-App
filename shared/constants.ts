@@ -7,7 +7,9 @@ export const APP_NAME = 'Gita Saarthi';
 export const APP_VERSION = '1.1.0';
 export const API_BASE_URL = 'https://vedicscriptures.github.io';
 export const MYMEMORY_URL = 'https://api.mymemory.translated.net/get';
-/** Folder of per-verse chanting recordings, laid out as `{chapter}/{verse}.mp3`. Point this at your own hosting to move it. */
+/** The app's own chanting library (GitHub Pages), laid out as `CC/VVV.mp3` in Gita Press numbering. */
+export const AUDIO_LIBRARY_BASE_URL = 'https://dhyey1908.github.io/gita-saarthi-audio';
+/** Older public recordings from gita/gita, laid out as `{chapter}/{verse}.mp3` in the API's numbering. Kept for reference. */
 export const RECITATION_BASE_URL = 'https://raw.githubusercontent.com/gita/gita/main/data/verse_recitation';
 
 /**

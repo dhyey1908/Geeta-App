@@ -34,7 +34,7 @@ export function attributionLines(libraryAudio: boolean): readonly string[] {
   return lines;
 }
 
-export const ATTRIBUTION_LINES: readonly string[] = attributionLines(false);
+export const ATTRIBUTION_LINES: readonly string[] = attributionLines(true);
 
 export const OFFLINE_LICENSE_NOTE =
   'Offline copies are saved only in this device’s own storage for your personal reading. They are never bundled into the app or shared with anyone.';

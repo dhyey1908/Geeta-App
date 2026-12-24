@@ -2,7 +2,7 @@
 // where the recordings live, how to step between shlokas, what happens when one ends and how
 // times are shown. Playing the sound itself is platform code (HTMLAudioElement / expo-audio).
 
-import { RECITATION_BASE_URL, TOTAL_CHAPTERS, isValidVerseRef, verseCount } from './constants.ts';
+import { AUDIO_LIBRARY_BASE_URL, RECITATION_BASE_URL, TOTAL_CHAPTERS, isValidVerseRef, verseCount } from './constants.ts';
 import { toSourceVerse } from './numbering.ts';
 
 // ---- Where the recordings are ----
@@ -13,13 +13,16 @@ export interface AudioSource {
   padded: boolean;
 }
 
-/** The public gita/gita recordings, used until the app's own audio library is hosted. */
-export const DEFAULT_AUDIO_SOURCE: AudioSource = { baseUrl: RECITATION_BASE_URL, padded: false };
+/** The public gita/gita recordings (not used by default any more). */
+export const PUBLIC_AUDIO_SOURCE: AudioSource = { baseUrl: RECITATION_BASE_URL, padded: false };
+
+/** The app's own library, built from the Bhagavad-Gita_Audio dataset and hosted on GitHub Pages. */
+export const DEFAULT_AUDIO_SOURCE: AudioSource = { baseUrl: AUDIO_LIBRARY_BASE_URL, padded: true };
 
 /**
  * The configured audio host. A custom base URL (set with VITE_AUDIO_BASE_URL on web or
  * EXPO_PUBLIC_AUDIO_BASE_URL on mobile) points at the library produced by scripts/audio/build_audio.py,
- * which uses the padded `CC/VVV.mp3` layout. Without one, the public default is used.
+ * which uses the padded `CC/VVV.mp3` layout. Without one, the hosted library above is used.
  */
 export function resolveAudioSource(customBaseUrl?: string | null): AudioSource {
   const base = (customBaseUrl ?? '').trim().replace(/\/+$/u, '');

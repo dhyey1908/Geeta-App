@@ -7,10 +7,11 @@ from a host and, if the listener asks, saved on the device for offline use.
 
 | Setting | Source | Layout |
 | --- | --- | --- |
-| *(default, nothing set)* | public `gita/gita` recordings on GitHub (Unlicense) | `2/47.mp3` |
+| *(default, nothing set)* | this library, hosted at https://dhyey1908.github.io/gita-saarthi-audio (GitHub repo `dhyey1908/gita-saarthi-audio`, served by GitHub Pages; `AUDIO_LIBRARY_BASE_URL` in `shared/constants.ts`) | `02/047.mp3` |
 | `VITE_AUDIO_BASE_URL` (web) / `EXPO_PUBLIC_AUDIO_BASE_URL` (mobile) | your own host, built by this script from the `JDhruv14/Bhagavad-Gita_Audio` dataset | `02/047.mp3` |
 
-When the variable is set the app uses `CC/VVV.mp3` paths and the credits in Settings switch to the dataset credit.
+The old public `gita/gita` recordings are no longer used. To replace the hosted recordings, upload the new files and bump
+`AUDIO_LIBRARY_ID` in `shared/audioMigration.ts`: every device then drops its saved copies of the old recordings once.
 
 ## Build the library
 

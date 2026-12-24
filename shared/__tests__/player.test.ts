@@ -3,6 +3,7 @@ import test from 'node:test';
 import { TOTAL_VERSES, CHAPTER_VERSE_COUNTS } from '../constants.ts';
 import {
   DEFAULT_AUDIO_SOURCE,
+  PUBLIC_AUDIO_SOURCE,
   actionAfterEnd,
   audioPath,
   audioUrlFor,
@@ -39,13 +40,15 @@ test('every verse has exactly one distinct URL and none outside the table', () =
   assert.equal(audioUrlFor(2, 47, host), 'https://cdn.example.com/geeta/02/047.mp3');
 });
 
-test('audio source: custom host is padded, anything else falls back to the public default', () => {
+test('audio source: custom host is padded, anything else falls back to the hosted library', () => {
   assert.deepEqual(resolveAudioSource(undefined), DEFAULT_AUDIO_SOURCE);
   assert.deepEqual(resolveAudioSource(''), DEFAULT_AUDIO_SOURCE);
   assert.deepEqual(resolveAudioSource('not a url'), DEFAULT_AUDIO_SOURCE);
   assert.deepEqual(resolveAudioSource('javascript:alert(1)'), DEFAULT_AUDIO_SOURCE);
   assert.deepEqual(resolveAudioSource(' https://a.test/x/// '), { baseUrl: 'https://a.test/x', padded: true });
-  assert.match(audioUrlFor(1, 1)!, /\/1\/1\.mp3$/);
+  assert.equal(audioUrlFor(1, 1), 'https://dhyey1908.github.io/gita-saarthi-audio/01/001.mp3');
+  assert.equal(audioUrlFor(13, 1), 'https://dhyey1908.github.io/gita-saarthi-audio/13/001.mp3');
+  assert.match(audioUrlFor(13, 1, PUBLIC_AUDIO_SOURCE)!, /\/13\/2\.mp3$/); // gita/gita counts Arjuna's question as 13.1
 });
 
 test('next and previous shloka, within and across chapters', () => {
@@ -148,4 +151,17 @@ test('credits name the audio source that is actually in use', async () => {
   assert.ok(attributionLines(true).includes(AUDIO_CREDIT_LIBRARY));
   assert.match(AUDIO_CREDIT_LIBRARY, /Apache License 2\.0/);
   assert.equal(attributionLines(true).length, attributionLines(false).length);
+});
+
+test('saved audio from another library is cleared once, then kept', async () => {
+  const { purgeStaleAudio, AUDIO_LIBRARY_KEY, AUDIO_LIBRARY_ID } = await import('../audioMigration.ts');
+  const { createMemoryKV } = await import('../storage.ts');
+  let cleared = 0;
+  const store = { clear: async () => { cleared++; } } as unknown as Parameters<typeof purgeStaleAudio>[1];
+  const kv = createMemoryKV();
+  assert.equal(await purgeStaleAudio(kv, store), true);
+  assert.equal(cleared, 1);
+  assert.equal(await kv.getItem(AUDIO_LIBRARY_KEY), AUDIO_LIBRARY_ID);
+  assert.equal(await purgeStaleAudio(kv, store), false);
+  assert.equal(cleared, 1);
 });
