@@ -7,7 +7,6 @@ import type { Chapter } from '@shared/types.ts';
 import { TOTAL_CHAPTERS } from '@shared/constants.ts';
 import { chapterProgress } from '@shared/progress.ts';
 import { FONT } from '../theme/fonts.ts';
-import { ChapterListen } from '../components/ChapterListen.tsx';
 import { chapterStatus } from '@shared/content.ts';
 import { content } from '../services/index.ts';
 import { errorMessage } from '../hooks/useContent.ts';
@@ -111,7 +110,6 @@ function ChapterBody(props: {
   const { chapter, colors, status } = props;
   const navigation = useRootNav();
   const [showAll, setShowAll] = useState(false);
-  const [listening, setListening] = useState<number | null>(null);
   return (
     <Screen style={{ gap: 12 }}>
       <HeroTone>
@@ -132,19 +130,16 @@ function ChapterBody(props: {
         />
       </HeroTone>
 
-      <ChapterListen chapter={chapter.chapter_number} total={chapter.verses_count} onActiveVerse={setListening} />
-
       <View style={{ gap: 8 }} accessibilityLabel={`Verses of chapter ${chapter.chapter_number}`}>
         {Array.from({ length: chapter.verses_count }, (_, i) => i + 1).map((v) => {
           const read = props.isRead(v);
           const marked = props.isMarked(v);
           const current = props.lastVerse === v;
-          const heard = listening === v;
           return (
             <Pressable
               key={v}
               accessibilityRole="button"
-              accessibilityLabel={`Shloka ${v}${read ? ', read' : ''}${marked ? ', bookmarked' : ''}${heard ? ', now playing' : ''}`}
+              accessibilityLabel={`Shloka ${v}${read ? ', read' : ''}${marked ? ', bookmarked' : ''}`}
               onPress={() => navigation.navigate('Verse', { chapter: chapter.chapter_number, verse: v })}
               style={({ pressed }) => ({
                 flexDirection: 'row',
@@ -153,9 +148,9 @@ function ChapterBody(props: {
                 minHeight: 56,
                 paddingHorizontal: 16,
                 borderRadius: 18,
-                borderWidth: heard ? 2 : 1,
-                borderColor: heard ? colors.accent : colors.border,
-                backgroundColor: current || heard ? colors.accentSoft : colors.surface,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: current ? colors.accentSoft : colors.surface,
                 opacity: pressed ? 0.88 : 1,
               })}
             >

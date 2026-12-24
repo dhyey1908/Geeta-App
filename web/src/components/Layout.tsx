@@ -9,7 +9,7 @@ import { useOnline } from '../hooks/useStore.ts'
 /** Bottom tab bar: white, 12 px labels, the active icon sits in a 56 x 30 gold pill. */
 function TabBar() {
   return (
-    <nav aria-label="Main" className="grid grid-cols-4 border-t border-line bg-surface px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
+    <nav aria-label="Main" className="grid grid-cols-5 border-t border-line bg-surface px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
       {TABS.map(({ to, label, end }) => (
         <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('flex min-h-11 flex-col items-center gap-0.5 text-xs', isActive ? 'font-bold text-accent' : 'font-medium text-muted')}>
           {({ isActive }) => (

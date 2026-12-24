@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 export type TabParamList = {
   Home: undefined;
   Read: undefined;
+  Listen: undefined;
   Explore: undefined;
   Saved: { tab?: 'bookmarks' | 'notes' } | undefined;
 };
@@ -13,6 +14,7 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Chapter: { chapter: number };
   Verse: { chapter: number; verse: number };
+  ListenChapter: { chapter: number };
   Topic: { topicId: string };
   Search: undefined;
   Settings: undefined;

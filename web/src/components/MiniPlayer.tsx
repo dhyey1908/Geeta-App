@@ -16,7 +16,7 @@ export function NowPlayingBar({ chapter, verse }: { chapter: number; verse: numb
 
   return (
     <section aria-label="Now playing" className="relative mx-2.5 mb-2 flex h-[60px] items-center gap-3 overflow-hidden rounded-[18px] bg-ink py-0 pl-2 pr-2 text-on-ink shadow-lg">
-      <Link to={`/player/${chapter}/${verse}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 leading-tight">
+      <Link to={pb.chapterMode && pb.chapter === chapter ? `/listen/${chapter}` : `/player/${chapter}/${verse}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 leading-tight">
         <img src="/logo-small.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-[10px] object-cover" aria-hidden />
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold font-deva">
@@ -56,7 +56,7 @@ export function MiniPlayer() {
   if (pb.chapter === null || pb.verse === null || pb.status === 'idle') return null
   // Verse and player screens have their own controls.
   if (/^\/(verse|player|welcome)\//.test(pathname)) return null
-  if (pb.chapterMode && pathname === `/chapter/${pb.chapter}`) return null
+  if (pb.chapterMode && pathname === `/listen/${pb.chapter}`) return null
   return <NowPlayingBar chapter={pb.chapter} verse={pb.verse} />
 }
 

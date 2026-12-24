@@ -8,7 +8,7 @@ import { FONT } from '../theme/fonts.ts';
 import { verseCount } from '@shared/constants.ts';
 import { getTopic } from '@shared/topics.ts';
 import { adhyayaLabel, devanagariNumber, shlokaLabel } from '@shared/sanskrit.ts';
-import { Bookmark, BookOpen, Compass, House, Search, Settings } from 'lucide-react-native';
+import { Bookmark, BookOpen, Compass, Headphones, House, Search, Settings } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { SERIF, useTheme } from '../theme/ThemeContext.tsx';
 import { IconButton } from '../components/ui.tsx';
@@ -16,6 +16,7 @@ import HomeScreen from '../screens/HomeScreen.tsx';
 import ReadScreen from '../screens/ReadScreen.tsx';
 import ChapterScreen from '../screens/ChapterScreen.tsx';
 import VerseScreen from '../screens/VerseScreen.tsx';
+import { ListenChapterScreen, ListenScreen } from '../screens/ListenScreens.tsx';
 import { ExploreScreen, TopicScreen } from '../screens/ExploreScreens.tsx';
 import SearchScreen from '../screens/SearchScreen.tsx';
 import SavedScreen from '../screens/SavedScreen.tsx';
@@ -72,6 +73,7 @@ function Tabs() {
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false, title: 'Gita Saarthi', tabBarLabel: 'Home', tabBarIcon: icon(House) }} />
       <Tab.Screen name="Read" component={ReadScreen} options={{ title: 'Chapters', tabBarLabel: 'Chapters', tabBarIcon: icon(BookOpen) }} />
+      <Tab.Screen name="Listen" component={ListenScreen} options={{ title: 'Listen', tabBarLabel: 'Listen', tabBarIcon: icon(Headphones) }} />
       <Tab.Screen name="Explore" component={ExploreScreen} options={{ tabBarLabel: 'Explore', tabBarIcon: icon(Compass) }} />
       <Tab.Screen name="Saved" component={SavedScreen} options={{ tabBarLabel: 'Saved', tabBarIcon: icon(Bookmark) }} />
     </Tab.Navigator>
@@ -121,6 +123,7 @@ export default function RootNavigator() {
         >
           <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
           <Stack.Screen name="Chapter" component={ChapterScreen} options={({ route }) => ({ title: adhyayaLabel(route.params.chapter) })} />
+          <Stack.Screen name="ListenChapter" component={ListenChapterScreen} options={({ route }) => ({ title: adhyayaLabel(route.params.chapter) })} />
           <Stack.Screen name="Verse" component={VerseScreen} options={({ route }) => ({ title: `${shlokaLabel(route.params.verse)} / ${devanagariNumber(verseCount(route.params.chapter))}` })} />
           <Stack.Screen name="Topic" component={TopicScreen} options={({ route }) => ({ title: getTopic(route.params.topicId)?.title ?? 'Topic' })} />
           <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Search' }} />

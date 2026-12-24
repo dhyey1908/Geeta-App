@@ -15,6 +15,8 @@ const SavedPage = lazy(() => import('./pages/SavedPage.tsx'))
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage.tsx'))
 const PlayerPage = lazy(() => import('./pages/PlayerPage.tsx'))
+const ListenIndexPage = lazy(() => import('./pages/ListenPages.tsx').then((m) => ({ default: m.ListenIndexPage })))
+const ListenChapterPage = lazy(() => import('./pages/ListenPages.tsx').then((m) => ({ default: m.ListenChapterPage })))
 const OfflinePage = lazy(() => import('./pages/OfflinePage.tsx'))
 const ExplorePage = lazy(() => import('./pages/ExplorePages.tsx').then((m) => ({ default: m.ExplorePage })))
 const TopicPage = lazy(() => import('./pages/ExplorePages.tsx').then((m) => ({ default: m.TopicPage })))
@@ -41,6 +43,8 @@ export default function App() {
               <Route path="read" element={<ReadPage />} />
               <Route path="chapter/:chapterNumber" element={<ChapterPage />} />
               <Route path="verse/:chapterNumber/:verseNumber" element={<VersePage />} />
+              <Route path="listen" element={<ListenIndexPage />} />
+              <Route path="listen/:chapterNumber" element={<ListenChapterPage />} />
               <Route path="explore" element={<ExplorePage />} />
               <Route path="explore/:topicId" element={<TopicPage />} />
               <Route path="saved" element={<SavedPage />} />

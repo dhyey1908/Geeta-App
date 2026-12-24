@@ -1,18 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, ChevronRight, Download, Loader2, Play } from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
+import { Check, ChevronRight, Download, Loader2 } from 'lucide-react'
 import type { Chapter } from '@shared/types.ts'
 import { TOTAL_CHAPTERS } from '@shared/constants.ts'
 import { chapterProgress, continueTarget } from '@shared/progress.ts'
 import { chapterStatus } from '@shared/content.ts'
 import { adhyayaLabel } from '@shared/sanskrit.ts'
 import { content } from '../services/index.ts'
-import { audioController } from '../lib/audioController.ts'
-import { offlineAudioSupported } from '../lib/audioLibrary.ts'
 import { errorMessage } from '../hooks/useContent.ts'
-import { useChapterAudio } from '../hooks/useChapterAudio.ts'
 import { useDownloads, useOnline, useProgress, useSettings } from '../hooks/useStore.ts'
-import { BTN_OUTLINE, BTN_PRIMARY, BackHeader, ErrorState, Skeleton, cx } from '../components/ui.tsx'
+import { BTN_OUTLINE, BackHeader, ErrorState, Skeleton, cx } from '../components/ui.tsx'
 import NotFoundPage from './NotFoundPage.tsx'
 
 export default function ChapterPage() {
@@ -43,7 +40,6 @@ function VerseRow({ chapter, verse, read, current }: { chapter: number; verse: n
 }
 
 function ChapterView({ chapterNum }: { chapterNum: number }) {
-  const navigate = useNavigate()
   const online = useOnline()
   const { settings } = useSettings()
   const [chapter, setChapter] = useState<Chapter | null>(null)
@@ -51,7 +47,6 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
   const [attempt, setAttempt] = useState(0)
   const { state: progress } = useProgress()
   const { state: dl, manager } = useDownloads()
-  const audio = useChapterAudio(chapterNum)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -91,27 +86,20 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
 
   const p = chapterProgress(progress, chapterNum)
   const textStatus = chapterStatus(dl.available[chapterNum] ?? 0, chapter.verses_count)
-  const audioDone = !offlineAudioSupported || audio.saved >= audio.total
-  const savedAll = textStatus === 'complete' && audioDone
+  const savedAll = textStatus === 'complete'
   const target = continueTarget(progress)
   const resume = target && target.chapter === chapterNum ? target.verse : progress.last?.chapter === chapterNum ? progress.last.verse : null
   const summary = settings.preferredLanguage === 'hi' && chapter.summary.hi ? chapter.summary.hi : chapter.summary.en
 
-  const playChapter = (from?: number) => {
-    const start = from ?? resume ?? 1
-    void audioController.play(chapterNum, start, { chapterMode: true })
-    navigate(`/player/${chapterNum}/${start}`)
-  }
   const saveOffline = async () => {
     setSaving(true)
     try {
-      if (textStatus !== 'complete') await manager.downloadChapter(chapterNum)
-      if (offlineAudioSupported && audio.saved < audio.total) await audio.download()
+      await manager.downloadChapter(chapterNum)
     } finally {
       setSaving(false)
     }
   }
-  const busy = saving || audio.running || (dl.running && dl.chapter === chapterNum)
+  const busy = saving || (dl.running && dl.chapter === chapterNum)
   const live = dl.progress[chapterNum]
 
   return (
@@ -135,24 +123,14 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
         </p>
       </section>
 
-      <div className="flex gap-2.5">
-        <button type="button" aria-label={resume && resume > 1 ? `Play from verse ${resume}` : undefined} onClick={() => playChapter()} className={`${BTN_PRIMARY} min-w-0 flex-1 whitespace-nowrap px-3`}>
-          <Play size={16} fill="currentColor" strokeWidth={0} aria-hidden /> {resume && resume > 1 ? `Play from ${resume}` : 'Play chapter'}
-        </button>
-        <button type="button" disabled={savedAll || busy || !online} onClick={() => void saveOffline()} className={`${BTN_OUTLINE} flex-1 whitespace-nowrap px-3`}>
-          {busy ? <Loader2 size={18} className="animate-spin" aria-hidden /> : savedAll ? <Check size={18} aria-hidden /> : <Download size={18} aria-hidden />}
-          {savedAll ? 'Saved offline' : busy ? (audio.running ? `Audio ${audio.done}/${audio.total}` : `Text ${live?.done ?? 0}/${live?.total ?? chapter.verses_count}`) : 'Save offline'}
-        </button>
-      </div>
-      {resume && resume > 1 && (
-        <button type="button" onClick={() => playChapter(1)} className="min-h-11 self-start px-1 text-sm font-semibold text-accent underline">
-          Start from the beginning
-        </button>
-      )}
+      <button type="button" disabled={savedAll || busy || !online} onClick={() => void saveOffline()} className={`${BTN_OUTLINE} w-full whitespace-nowrap px-3`}>
+        {busy ? <Loader2 size={18} className="animate-spin" aria-hidden /> : savedAll ? <Check size={18} aria-hidden /> : <Download size={18} aria-hidden />}
+        {savedAll ? 'Saved offline' : busy ? `Saving ${live?.done ?? 0}/${live?.total ?? chapter.verses_count}` : 'Save offline'}
+      </button>
       {!online && !savedAll && <p className="px-1 text-sm text-muted">You are offline. Connect to the internet to save this chapter.</p>}
-      {(audio.error || (dl.error && dl.chapter === null && textStatus !== 'complete')) && (
+      {dl.error && dl.chapter === null && textStatus !== 'complete' && (
         <p role="alert" className="px-1 text-sm text-danger">
-          {audio.error ?? dl.error}
+          {dl.error}
         </p>
       )}
       <Link to="/offline" className="min-h-11 self-start px-1 text-sm font-semibold text-accent underline">

@@ -6,7 +6,6 @@ import { consumeAutoplay, neighbourVerse, requestAutoplay } from '@shared/player
 import type { VerseRef } from '@shared/player.ts';
 import { devanagariNumber, shlokaLabel } from '@shared/sanskrit.ts';
 import { useAudioPlayer } from '../hooks/useAudioPlayer.ts';
-import { audioController } from '../lib/audioController.ts';
 import { useVerse } from '../hooks/useContent.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { FONT } from '../theme/fonts.ts';
@@ -17,19 +16,16 @@ import { Button, Card, Skeleton, Txt } from './ui.tsx';
 interface Props {
   chapter: number;
   total: number;
-  /** The shloka being heard (null until playback has started), so the verse list can highlight it. */
-  onActiveVerse?: (verse: number | null) => void;
+  /** The shloka shown and played; the screen owns it so the verse list can jump to another one. */
+  current: number;
+  onCurrent: (verse: number) => void;
 }
 
 /** Listen to a whole adhyay: every shloka is chanted in order, with the one being heard shown above. */
-export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
+export function ChapterListen({ chapter, total, current, onCurrent }: Props) {
   const { colors } = useTheme();
-  // Coming back to the chapter while its recording is still going picks up where it is.
-  const resumed = audioController.getState().chapter === chapter && audioController.getState().verse !== null && audioController.getState().status !== 'idle';
-  const [current, setCurrent] = useState(() => (resumed ? (audioController.getState().verse as number) : 1));
-  const [started, setStarted] = useState(resumed);
   const [failed, setFailed] = useState(false);
-  const player = useAudioPlayer(chapter, current, (ref: VerseRef) => setCurrent(ref.verse), { alwaysContinue: true });
+  const player = useAudioPlayer(chapter, current, (ref: VerseRef) => onCurrent(ref.verse), { alwaysContinue: true });
   const { verse, loading } = useVerse(chapter, current);
 
   const prev = neighbourVerse(chapter, current, -1, false);
@@ -38,7 +34,6 @@ export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
 
   const start = async () => {
     setFailed(false);
-    setStarted(true);
     if ((await player.play()) === 'failed') setFailed(true);
   };
   const startRef = useRef(start);
@@ -52,19 +47,16 @@ export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
     return () => clearTimeout(timer);
   }, [chapter, current]);
 
-  useEffect(() => onActiveVerse?.(started ? current : null), [started, current, onActiveVerse]);
-  useEffect(() => () => onActiveVerse?.(null), [onActiveVerse]);
-
   const step = (ref: VerseRef | null) => {
     if (!ref) return;
     if (live) requestAutoplay(ref.chapter, ref.verse);
-    setCurrent(ref.verse);
+    onCurrent(ref.verse);
   };
   const fromStart = () => {
     player.stop();
     if (current === 1) return void start();
     requestAutoplay(chapter, 1);
-    setCurrent(1);
+    onCurrent(1);
   };
 
   return (
