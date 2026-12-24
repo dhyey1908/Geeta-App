@@ -45,15 +45,15 @@ export function ChapterAudioDownload({ chapter, compact, onChanged }: { chapter:
           {a.running ? `Saving audio… ${a.done}/${a.total}` : complete ? 'Chapter audio saved offline' : a.saved > 0 ? `${a.saved} of ${a.total} recordings saved offline` : 'Save this chapter’s audio for offline listening'}
         </span>
         {a.running ? (
-          <button type="button" onClick={a.cancel} className="min-h-9 rounded-full px-3 text-xs font-medium text-accent hover:bg-surface-alt">
+          <button type="button" onClick={a.cancel} className="min-h-11 rounded-full px-3 text-xs font-medium text-accent hover:bg-surface-alt">
             Cancel
           </button>
         ) : complete ? (
-          <button type="button" onClick={() => void a.remove()} className="inline-flex min-h-9 items-center gap-1 rounded-full px-3 text-xs font-medium text-muted hover:bg-surface-alt">
+          <button type="button" onClick={() => void a.remove()} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-xs font-medium text-muted hover:bg-surface-alt">
             <Trash2 size={14} aria-hidden /> Remove
           </button>
         ) : (
-          <button type="button" onClick={() => void a.download()} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface-alt px-3 text-xs font-medium text-accent hover:bg-surface-high">
+          <button type="button" onClick={() => void a.download()} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-surface-alt px-3 text-xs font-medium text-accent hover:bg-surface-high">
             <Download size={14} aria-hidden /> {a.saved > 0 ? 'Finish' : 'Save'}
           </button>
         )}
@@ -124,7 +124,7 @@ export function AudioControls({ player, chapter, onPlay, onPrev, onNext, hideAut
             role="radio"
             aria-checked={r === rate}
             onClick={() => player.setRate(r)}
-            className={cx('min-h-9 flex-1 rounded-full px-2 text-xs font-medium tabular-nums transition-colors', r === rate ? 'bg-seg text-fg shadow-sm' : 'text-muted hover:text-fg')}
+            className={cx('min-h-11 flex-1 rounded-full px-2 text-xs font-medium tabular-nums transition-colors', r === rate ? 'bg-seg text-fg shadow-sm' : 'text-muted hover:text-fg')}
           >
             {rateLabel(r)}
           </button>

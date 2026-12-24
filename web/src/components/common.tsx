@@ -34,7 +34,13 @@ export function ShareButton({ chapter, verse }: { chapter: number; verse: number
 
 export function formatDate(timestamp: number): string {
   if (!timestamp) return ''
-  return new Date(timestamp).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  const d = new Date(timestamp)
+  const now = new Date()
+  if (d.toDateString() === now.toDateString()) return 'Today'
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function formatBytes(bytes: number): string {

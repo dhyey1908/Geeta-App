@@ -6,7 +6,6 @@ import { Bookmark, Check, CloudDownload } from 'lucide-react-native';
 import type { Chapter } from '@shared/types.ts';
 import { TOTAL_CHAPTERS } from '@shared/constants.ts';
 import { chapterProgress } from '@shared/progress.ts';
-import { adhyayaLabel } from '@shared/sanskrit.ts';
 import { FONT } from '../theme/fonts.ts';
 import { ChapterListen } from '../components/ChapterListen.tsx';
 import { chapterStatus } from '@shared/content.ts';
@@ -116,7 +115,6 @@ function ChapterBody(props: {
   return (
     <Screen>
       <Card style={{ gap: 8, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
-        <Text style={{ color: colors.accent, fontSize: 11, fontFamily: FONT.sanskrit, letterSpacing: 0.5 }}>{adhyayaLabel(chapter.chapter_number)}</Text>
         <Txt variant="title" style={{ fontFamily: FONT.sanskrit, lineHeight: 38 }}>{chapter.name}</Txt>
         <Text style={{ color: colors.textSecondary, fontStyle: 'italic', fontSize: 12, lineHeight: 18 }}>{chapter.transliteration}</Text>
         <Txt variant="body">

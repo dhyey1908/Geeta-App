@@ -88,8 +88,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     initServices()
       .catch((err) => console.error('[init] failed', err))
       .finally(() => !cancelled && setReady(true))
+    // If saved data is slow or busy, open the app anyway after a few seconds instead of staying on the loading screen.
+    const timer = window.setTimeout(() => !cancelled && setReady(true), 5000)
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
   }, [])
 
@@ -98,8 +101,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   if (!ready) {
     // Theme is already applied by the inline script in index.html, so this never flashes.
     return (
-      <div className="min-h-screen flex items-center justify-center bg-bg text-accent font-serif text-4xl" role="status" aria-label="Loading">
-        ॐ
+      <div className="flex min-h-screen items-center justify-center bg-bg" role="status" aria-label="Loading">
+        <img src="/logo-full.png" alt="" width={120} height={120} className="h-[120px] w-[120px] rounded-[28px] object-cover" />
       </div>
     )
   }

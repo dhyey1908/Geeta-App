@@ -1,73 +1,108 @@
 @import "tailwindcss";
 
 /*
- * Theme tokens. The three palettes mirror shared/theme.ts (THEMES); a unit test
- * in shared/__tests__/web-theme.test.ts fails if they drift apart.
+ * Theme tokens. The three palettes mirror shared/theme.ts (THEMES), whose contrast is
+ * checked by shared/__tests__/state.test.ts.
  * The active palette is chosen by <html data-theme="light|dark|sepia">, which is
  * set by an inline script in index.html before first paint.
  */
-/* Palettes mirror shared/theme.ts (THEMES) — the "Gita Saarthi UI System" design. */
 :root,
 [data-theme='light'] {
-  --c-bg: #FFFFFF;
-  --c-surface: #F6F8F5;
-  --c-surface-alt: #ECF0ED;
-  --c-surface-high: #DFE6E1;
-  --c-seg-active: #FFFFFF;
-  --c-text: #101412;
-  --c-text-secondary: #38423D;
-  --c-border: #C3CCC6;
-  --c-outline: #5F6A64;
-  --c-accent: #003E2E;
-  --c-accent-soft: #DCE8E0;
-  --c-on-accent: #FFFFFF;
-  --c-gold: #8F6300;
-  --c-danger: #BA1A1A;
-  --c-success: #1E6B4B;
-  --c-highlight: #F3E3A3;
-  --c-overlay: rgba(25, 28, 27, 0.45);
+  --c-bg: #F3F7F8;
+  --c-surface: #FCFEFE;
+  --c-surface-alt: #E5EEF1;
+  --c-surface-high: #D0E0E5;
+  --c-seg-active: #FCFEFE;
+  --c-text: #182743;
+  --c-text-secondary: #57666F;
+  --c-border: #D0E0E5;
+  --c-outline: #A3C2CB;
+  --c-accent: #0B5C62;
+  --c-accent-soft: #E0EEF0;
+  --c-on-accent: #FFF5E1;
+  --c-gold: #F2BC52;
+  --c-on-gold: #123A3E;
+  --c-danger: #9B1C1C;
+  --c-success: #2F6B3F;
+  --c-highlight: #FBE3B0;
+  --c-overlay: rgba(24,39,67,0.5);
+  --c-hero: #0B5C62;
+  --c-hero-deep: #084249;
+  --c-hero-panel: #0B5C62;
+  --c-on-hero: #FFF5E1;
+  --c-on-hero-body: #F3EBDD;
+  --c-gold-text: #F6CD7C;
+  --c-gold-pill: #CFE6E8;
+  --c-ink: #182743;
+  --c-on-ink: #FFF6E6;
+  --c-progress: #C45A12;
+  --c-streak: #182743;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --c-bg: #111412;
-  --c-surface: #1D201F;
-  --c-surface-alt: #191C1B;
-  --c-surface-high: #282B29;
-  --c-seg-active: #282B29;
-  --c-text: #E1E3E0;
-  --c-text-secondary: #C0C9C3;
-  --c-border: #404944;
-  --c-outline: #8A938D;
-  --c-accent: #9AD2BB;
-  --c-accent-soft: #2B3A33;
-  --c-on-accent: #003829;
-  --c-gold: #E2B659;
-  --c-danger: #FFB4AB;
-  --c-success: #8FD4B0;
-  --c-highlight: #5C4B12;
-  --c-overlay: rgba(0, 0, 0, 0.6);
+  --c-bg: #0E2B34;
+  --c-surface: #163944;
+  --c-surface-alt: #0B242C;
+  --c-surface-high: #2E5560;
+  --c-seg-active: #163944;
+  --c-text: #FFF1DC;
+  --c-text-secondary: #A9BFC4;
+  --c-border: #2E5560;
+  --c-outline: #47737E;
+  --c-accent: #F2BC52;
+  --c-accent-soft: #3A3218;
+  --c-on-accent: #163944;
+  --c-gold: #F2BC52;
+  --c-on-gold: #123A3E;
+  --c-danger: #FF8A80;
+  --c-success: #6FCF8E;
+  --c-highlight: #3A3218;
+  --c-overlay: rgba(2,10,14,0.7);
+  --c-hero: #0C4A51;
+  --c-hero-deep: #05141A;
+  --c-hero-panel: #0C4A51;
+  --c-on-hero: #FFF6E6;
+  --c-on-hero-body: #F3EBDD;
+  --c-gold-text: #F2BC52;
+  --c-gold-pill: #2A5963;
+  --c-ink: #1D4B58;
+  --c-on-ink: #FFF6E6;
+  --c-progress: #F59A45;
+  --c-streak: #FFF1DC;
   color-scheme: dark;
 }
 
 [data-theme='sepia'] {
-  --c-bg: #F2EFE4;
-  --c-surface: #FAF8F1;
-  --c-surface-alt: #E6E1D1;
-  --c-surface-high: #DAD5C2;
-  --c-seg-active: #FAF8F1;
-  --c-text: #2B2D26;
-  --c-text-secondary: #5A5D52;
-  --c-border: #CFCBB9;
-  --c-outline: #8A8C7B;
-  --c-accent: #1B5240;
-  --c-accent-soft: #DDE3D3;
-  --c-on-accent: #FFFFFF;
-  --c-gold: #8F6300;
-  --c-danger: #A61B1B;
-  --c-success: #1E6B4B;
-  --c-highlight: #EBD99A;
-  --c-overlay: rgba(43, 45, 38, 0.5);
+  --c-bg: #F1E6CC;
+  --c-surface: #FAF1DC;
+  --c-surface-alt: #E8DAB8;
+  --c-surface-high: #D8C79B;
+  --c-seg-active: #FAF1DC;
+  --c-text: #23271F;
+  --c-text-secondary: #5A5744;
+  --c-border: #D8C79B;
+  --c-outline: #B5A275;
+  --c-accent: #0B5C62;
+  --c-accent-soft: #EFD99F;
+  --c-on-accent: #FFF5E1;
+  --c-gold: #F2BC52;
+  --c-on-gold: #123A3E;
+  --c-danger: #9B1C1C;
+  --c-success: #2F6B3F;
+  --c-highlight: #EFD99F;
+  --c-overlay: rgba(35,39,31,0.5);
+  --c-hero: #0B5C62;
+  --c-hero-deep: #084249;
+  --c-hero-panel: #0B5C62;
+  --c-on-hero: #FFF5E1;
+  --c-on-hero-body: #F3EBDD;
+  --c-gold-text: #F6CD7C;
+  --c-gold-pill: #C9DDD2;
+  --c-ink: #1F3A40;
+  --c-on-ink: #FFF6E6;
+  --c-progress: #B8520F;
+  --c-streak: #23271F;
   color-scheme: light;
 }
 
@@ -85,17 +120,30 @@
   --color-accent-soft: var(--c-accent-soft);
   --color-on-accent: var(--c-on-accent);
   --color-gold: var(--c-gold);
+  --color-on-gold: var(--c-on-gold);
   --color-danger: var(--c-danger);
   --color-success: var(--c-success);
   --color-hl: var(--c-highlight);
-  --radius-card: 14px;
-  --radius-tile: 10px;
-  /* Commissioner for UI text, Crimson Pro for headlines (the design's "headline" family). */
-  --font-sans: 'Commissioner', system-ui, 'Noto Sans Devanagari', 'Noto Sans Gujarati', sans-serif;
-  --font-serif: 'Crimson Pro', 'Noto Serif Devanagari', 'Noto Sans Gujarati', Georgia, serif;
-  --font-deva: 'Noto Serif Devanagari', 'Noto Sans Devanagari', serif;
-  --font-guj: 'Noto Sans Gujarati', sans-serif;
-  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
+  --color-hero: var(--c-hero);
+  --color-hero-deep: var(--c-hero-deep);
+  --color-hero-panel: var(--c-hero-panel);
+  --color-on-hero: var(--c-on-hero);
+  --color-on-hero-body: var(--c-on-hero-body);
+  --color-gold-text: var(--c-gold-text);
+  --color-gold-pill: var(--c-gold-pill);
+  --color-ink: var(--c-ink);
+  --color-on-ink: var(--c-on-ink);
+  --color-progress: var(--c-progress);
+  --color-streak: var(--c-streak);
+  --radius-card: 18px;
+  --radius-hero: 24px;
+  --radius-tile: 14px;
+  /* Mukta for the interface, Tiro Devanagari Sanskrit for shlokas, Noto Sans Gujarati for Gujarati. */
+  --font-sans: 'Mukta', system-ui, 'Noto Sans Gujarati', sans-serif;
+  --font-serif: 'Mukta', system-ui, 'Noto Sans Gujarati', sans-serif;
+  --font-deva: 'Tiro Devanagari Sanskrit', 'Mukta', serif;
+  --font-guj: 'Noto Sans Gujarati', 'Mukta', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -106,7 +154,7 @@
   h2,
   h3 {
     font-family: var(--font-serif);
-    font-weight: 600;
+    font-weight: 700;
   }
   body {
     background: var(--c-bg);
@@ -130,12 +178,12 @@
 .sanskrit {
   font-family: var(--font-deva);
   font-size: calc(1.25rem * var(--sk-scale, 1));
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.75;
   color: var(--c-accent);
   white-space: pre-line;
+  text-wrap: balance;
 }
-.sanskrit { }
 @media (min-width: 640px) {
   .sanskrit {
     font-size: calc(1.375rem * var(--sk-scale, 1));
@@ -151,7 +199,7 @@
 }
 .lang-hi,
 .lang-sa {
-  font-family: 'Noto Sans Devanagari', var(--font-sans);
+  font-family: var(--font-sans);
 }
 
 .scroll-thin::-webkit-scrollbar {
@@ -229,4 +277,10 @@
 .audio-range:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 4px;
+}
+
+/* ShlokaText: a line too long even at the smallest size wraps instead of being cut off. */
+[data-l][data-wrap='1'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

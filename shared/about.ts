@@ -15,7 +15,7 @@ export const TRANSLATION_SERVICE = {
 const BASE_ATTRIBUTION_LINES: readonly string[] = [
   'Sanskrit text and transliteration: Bhagavad Gita API.',
   'Hindi translation and commentary: Swami Ramsukhdas, as published by Gita Press, Gorakhpur (Sadhak Sanjivani).',
-  'English translation: Swami Sivananda.',
+  'English translation: Swami Sivananda. Where he wrote nothing on a verse, the English of Shri Purohit Swami, Swami Gambirananda, Swami Adidevananda or A.C. Bhaktivedanta Swami Prabhupada is shown (first one available). Where Swami Ramsukhdas wrote nothing in Hindi, the Hindi of Swami Tejomayananda is shown, or the next verse’s text when the two verses are explained together.',
   'Life-wisdom verse selections and short reflections: curated for this app (editorial, not scripture).',
 ];
 

@@ -1,15 +1,16 @@
+import { useGoBack } from '../lib/useGoBack.ts'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BookOpen, Clock, CloudDownload, Search as SearchIcon, X } from 'lucide-react'
-import { TOTAL_CHAPTERS } from '@shared/constants.ts'
+import { ArrowRight, BookOpen, ChevronLeft, Clock, CloudDownload, Search as SearchIcon, X } from 'lucide-react'
+import { TOTAL_CHAPTERS, TOTAL_VERSES } from '@shared/constants.ts'
 import { SEARCH_LANG_LABEL, chaptersMissingFromIndex, pushSearchHistory, saveSearchHistory, search } from '@shared/search.ts'
 import type { SearchLang } from '@shared/search.ts'
 import { kv, loadSearchHistory, searchIndex } from '../services/index.ts'
 import { useChapters } from '../hooks/useContent.ts'
-import { useDebounced, useSearchIndexVersion } from '../hooks/useStore.ts'
+import { useDebounced, useDownloads, useSearchIndexVersion } from '../hooks/useStore.ts'
 import { HighlightText } from '../components/common.tsx'
 import { TopicIcon } from '../components/TopicIcon.tsx'
-import { Card, Chip, EmptyState, Select, Skeleton } from '../components/ui.tsx'
+import { Card, Chip, EmptyState, Select, Skeleton, cx } from '../components/ui.tsx'
 import { adhyayaLabel } from '@shared/sanskrit.ts'
 
 const LANGS = Object.keys(SEARCH_LANG_LABEL) as SearchLang[]
@@ -17,12 +18,14 @@ const FIELD_LABEL = { sa: 'Sanskrit', tr: 'Roman', hi: 'Hindi', gu: 'Gujarati', 
 
 export default function SearchPage() {
   const { chapters } = useChapters()
+  const { onLinkClick: backLink } = useGoBack('/explore')
   const [query, setQuery] = useState('')
   const [chapter, setChapter] = useState<number | null>(null)
   const [lang, setLang] = useState<SearchLang>('all')
   const [history, setHistory] = useState<string[]>([])
   const debounced = useDebounced(query, 250)
   const indexVersion = useSearchIndexVersion()
+  const { state: dl } = useDownloads()
 
   useEffect(() => {
     void loadSearchHistory(kv).then(setHistory)
@@ -43,6 +46,7 @@ export default function SearchPage() {
     [debounced, chapter, lang, chapters, indexVersion],
   )
 
+  const chapterNames = useMemo(() => new Map(chapters.map((c) => [c.chapter_number, c.name])), [chapters])
   const pending = query.trim() !== debounced.trim()
   const hasQuery = debounced.trim().length > 0
   const total = results.chapters.length + results.topics.length + results.verses.length + (results.reference ? 1 : 0)
@@ -50,39 +54,49 @@ export default function SearchPage() {
   const covered = TOTAL_CHAPTERS - missing.length
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="font-serif text-2xl font-bold sm:text-3xl">Search</h1>
-      <form
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault()
-          remember(query)
-        }}
-        className="relative"
-      >
-        <SearchIcon size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <input
-          type="search"
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Chapter, 2.47, कर्म, karma, “fear”…"
-          aria-label="Search the Bhagavad Gita"
-          className="min-h-12 w-full rounded-xl border border-line bg-surface pl-10 pr-10 text-base"
-        />
-        {query && (
-          <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-muted">
-            <X size={18} aria-hidden />
-          </button>
-        )}
-      </form>
+    <div className="flex flex-col gap-2.5">
+      <header className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-1 bg-bg px-1 pb-2 pt-3">
+        <Link to="/explore" onClick={backLink} aria-label="Back" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-surface-alt">
+          <ChevronLeft size={22} strokeWidth={2.4} aria-hidden />
+        </Link>
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            remember(query)
+          }}
+          className="mr-3 flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-accent bg-surface pl-3.5 pr-1.5"
+        >
+          <SearchIcon size={18} strokeWidth={2} className="shrink-0 text-fg" aria-hidden />
+          <input
+            type="search"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search: 2.47, karma, fear…"
+            aria-label="Search the Bhagavad Gita"
+            className="min-w-0 flex-1 bg-transparent text-[17px] text-fg placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="flex h-10 w-10 shrink-0 items-center justify-center text-muted">
+              <X size={18} strokeWidth={2} aria-hidden />
+            </button>
+          )}
+        </form>
+      </header>
 
       <div className="flex flex-wrap items-end gap-3">
         <div role="group" aria-label="Language filter" className="flex flex-wrap gap-2">
           {LANGS.map((l) => (
-            <Chip key={l} selected={lang === l} onClick={() => setLang(l)}>
+            <button
+              key={l}
+              type="button"
+              aria-pressed={lang === l}
+              onClick={() => setLang(l)}
+              className={cx('h-11 rounded-full border px-4 text-sm font-semibold', lang === l ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-fg')}
+            >
               {SEARCH_LANG_LABEL[l]}
-            </Chip>
+            </button>
           ))}
         </div>
         <Select label="Chapter" value={chapter ? String(chapter) : ''} onChange={(v) => setChapter(v ? Number(v) : null)} className="w-44">
@@ -98,11 +112,21 @@ export default function SearchPage() {
       {missing.length > 0 && (
         <Card className="flex flex-wrap items-center justify-between gap-3 bg-accent-soft text-sm">
           <span>
-            Verse search covers <strong>{searchIndex.size()}</strong> verses saved on this device ({covered} of {TOTAL_CHAPTERS} chapters fully). Chapter names, references and topics are always searchable.
+            {dl.running ? (
+              <>
+                Getting ready to search every verse: <strong>{searchIndex.size()}</strong> of {TOTAL_VERSES} verses are on this device so far. Results improve as this fills in.
+              </>
+            ) : (
+              <>
+                Verse search covers <strong>{searchIndex.size()}</strong> of {TOTAL_VERSES} verses on this device ({covered} of {TOTAL_CHAPTERS} chapters fully). It fills in by itself when you are online. Chapter names, references and topics are always searchable.
+              </>
+            )}
           </span>
-          <Link to="/offline" className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-accent">
-            <CloudDownload size={16} aria-hidden /> Download chapters
-          </Link>
+          {!dl.running && (
+            <Link to="/offline" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-accent">
+              <CloudDownload size={16} aria-hidden /> Download now
+            </Link>
+          )}
         </Card>
       )}
 
@@ -115,7 +139,7 @@ export default function SearchPage() {
               </h2>
               <button
                 type="button"
-                className="min-h-9 text-sm font-semibold text-accent"
+                className="min-h-11 text-sm font-semibold text-accent"
                 onClick={() => {
                   setHistory([])
                   void saveSearchHistory(kv, [])
@@ -198,26 +222,27 @@ export default function SearchPage() {
 
           {results.verses.length > 0 && (
             <section aria-labelledby="res-verses">
-              <h2 id="res-verses" className="mb-2 text-sm font-bold text-muted">
-                Verses ({results.verses.length}
-                {results.truncated ? '+' : ''})
+              <h2 id="res-verses" className="mb-2 text-sm text-muted">
+                {results.verses.length}
+                {results.truncated ? '+' : ''} {results.verses.length === 1 && !results.truncated ? 'verse' : 'verses'} found
               </h2>
-              <div className="space-y-3">
+              <div className="flex flex-col gap-2.5">
                 {results.verses.map((hit) => (
-                  <Link key={`${hit.chapter}.${hit.verse}`} to={`/verse/${hit.chapter}/${hit.verse}`} onClick={() => remember(debounced)} className="block rounded-2xl border border-line bg-surface p-4 hover:border-accent">
-                    <p className="mb-1 flex items-center justify-between text-xs font-bold">
-                      <span className="text-accent">
+                  <Link key={`${hit.chapter}.${hit.verse}`} to={`/verse/${hit.chapter}/${hit.verse}`} onClick={() => remember(debounced)} className="flex flex-col gap-1 rounded-[18px] border border-line bg-surface px-4 py-3">
+                    <span className="flex items-center justify-between gap-2 text-sm font-bold text-accent">
+                      <span className="min-w-0 truncate">
                         {hit.chapter}.{hit.verse}
+                        {chapterNames.get(hit.chapter) ? <span className="font-deva"> · {chapterNames.get(hit.chapter)}</span> : null}
                       </span>
-                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-accent">Matched in {FIELD_LABEL[hit.field]}</span>
-                    </p>
-                    <p className="sanskrit line-clamp-2 text-base font-semibold" lang="sa" style={{ fontSize: '1.05rem' }}>
+                      <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-streak">{FIELD_LABEL[hit.field]}</span>
+                    </span>
+                    <span className="line-clamp-2 font-deva text-[17px] leading-[1.6] text-fg" lang="sa">
                       <HighlightText text={hit.slok} tokens={results.tokens} />
-                    </p>
+                    </span>
                     {hit.field !== 'sa' && (
-                      <p className="mt-1 text-sm text-muted">
+                      <span className="text-[15px] leading-normal text-muted">
                         <HighlightText text={hit.snippet} tokens={results.tokens} />
-                      </p>
+                      </span>
                     )}
                   </Link>
                 ))}
@@ -228,7 +253,7 @@ export default function SearchPage() {
         </div>
       )}
       <span className="sr-only" aria-live="polite">
-        {hasQuery && !pending ? `${total} results` : ''}
+        {hasQuery && !pending ? `${total} ${total === 1 ? 'result' : 'results'}` : ''}
       </span>
     </div>
   )

@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, CloudDownload, HardDrive, Loader2, Trash2, XCircle } from 'lucide-react'
-import { CHAPTER_VERSE_COUNTS, TOTAL_VERSES } from '@shared/constants.ts'
+import { Check, CloudDownload, Loader2, Trash2 } from 'lucide-react'
+import { CHAPTER_VERSE_COUNTS, TOTAL_VERSES, AUDIO_LIBRARY_APPROX_BYTES } from '@shared/constants.ts'
 import { chapterStatus } from '@shared/content.ts'
 import { OFFLINE_LICENSE_NOTE } from '@shared/about.ts'
 import { useChapters } from '../hooks/useContent.ts'
+import { useAllChapterAudio } from '../hooks/useChapterAudio.ts'
 import { useDownloads, useOnline } from '../hooks/useStore.ts'
 import { formatBytes } from '../components/common.tsx'
-import { AudioLibrarySection } from '../components/AudioPlayer.tsx'
-import { Button, Card, ConfirmDialog, IconButton, PageHeader, ProgressBar } from '../components/ui.tsx'
+import { offlineAudioSupported } from '../lib/audioLibrary.ts'
+import { BackHeader, ConfirmDialog, cx } from '../components/ui.tsx'
 
 export default function OfflinePage() {
   const { chapters } = useChapters()
   const { state, manager } = useDownloads()
+  const audio = useAllChapterAudio()
   const online = useOnline()
-  const [confirmClear, setConfirmClear] = useState(false)
+  const [confirmAll, setConfirmAll] = useState(false)
   const [deleting, setDeleting] = useState<number | null>(null)
   const [quota, setQuota] = useState<{ usage: number; quota: number } | null>(null)
 
@@ -23,127 +24,153 @@ export default function OfflinePage() {
       ?.estimate?.()
       .then((e) => e.usage != null && e.quota != null && setQuota({ usage: e.usage, quota: e.quota }))
       .catch(() => undefined)
-  }, [state.usage.bytes])
+  }, [state.usage.bytes, audio.saved])
 
-  const complete = CHAPTER_VERSE_COUNTS.filter((n, i) => (state.available[i + 1] ?? 0) >= n).length
-  const allDone = state.usage.verses >= TOTAL_VERSES
+  const textDone = state.usage.verses >= TOTAL_VERSES
+  const audioChapters = audio.saved.filter((n, i) => n >= CHAPTER_VERSE_COUNTS[i]).length
+  const audioDone = audioChapters === CHAPTER_VERSE_COUNTS.length
+  const anything = state.usage.verses > 0 || audio.saved.some((n) => n > 0)
+  const busy = state.running || audio.active !== null
+  const gold = 'min-h-12 rounded-full px-5 text-base font-bold disabled:pointer-events-none disabled:opacity-50'
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <Link to="/settings" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent">
-        <ArrowLeft size={16} aria-hidden /> Settings
-      </Link>
-      <PageHeader title="Offline content" subtitle="Download chapters to read Sanskrit, translations and commentaries without internet." />
+    <div className="flex flex-col gap-2">
+      <BackHeader to="/settings" label="Back to settings" title="Downloads" />
 
-      <Card className="space-y-3">
-        <div className="flex items-center gap-3">
-          <HardDrive size={22} className="text-accent" aria-hidden />
-          <div>
-            <p className="font-semibold">
-              {state.usage.verses} of {TOTAL_VERSES} verses saved · {complete} of 18 chapters complete
-            </p>
-            <p className="text-xs text-muted">
-              Using about {formatBytes(state.usage.bytes)}
-              {quota ? ` · browser storage ${formatBytes(quota.usage)} of ${formatBytes(quota.quota)}` : ''}
-            </p>
-          </div>
-        </div>
-        <ProgressBar value={state.usage.verses / TOTAL_VERSES} label="Total offline content" />
-        <div className="flex flex-wrap gap-2">
-          {state.running ? (
-            <Button variant="secondary" icon={XCircle} onClick={() => manager.cancel()} disabled={state.cancelling}>
-              {state.cancelling ? 'Stopping…' : 'Cancel download'}
-            </Button>
-          ) : (
-            <Button icon={CloudDownload} onClick={() => void manager.downloadAll()} disabled={allDone || !online}>
-              {allDone ? 'All chapters downloaded' : 'Download all chapters'}
-            </Button>
-          )}
-          <Button variant="secondary" icon={Trash2} onClick={() => setConfirmClear(true)} disabled={state.running || state.usage.verses === 0}>
-            Delete all
-          </Button>
-        </div>
-        {!online && <p className="text-sm text-muted">You are offline. Connect to the internet to download chapters.</p>}
-        {state.error && (
-          <p role="alert" className="rounded-xl bg-accent-soft p-3 text-sm text-danger">
-            {state.error}
-          </p>
+      <section className="flex flex-col gap-2 rounded-[24px] bg-hero px-[18px] py-4 text-on-hero">
+        <p className="text-sm font-bold text-gold-text">READ WITHOUT INTERNET</p>
+        <h2 className="text-[22px] font-bold">{textDone ? 'All 700 verses saved' : `${state.usage.verses} of ${TOTAL_VERSES} verses saved`}</h2>
+        <p className="text-sm text-on-hero-body">
+          Text {formatBytes(state.usage.bytes)}
+          {offlineAudioSupported ? ` · Audio ${audioChapters} of ${CHAPTER_VERSE_COUNTS.length} chapters` : ''}
+        </p>
+        {busy ? (
+          <button
+            type="button"
+            onClick={() => (state.running ? manager.cancel() : audio.cancel())}
+            disabled={state.cancelling}
+            className={cx(gold, 'mt-1 border-[1.5px] border-gold-text text-on-hero')}
+          >
+            {state.cancelling ? 'Stopping…' : 'Stop downloading'}
+          </button>
+        ) : (
+          <>
+            {!textDone && (
+              <button type="button" onClick={() => void manager.downloadAll()} disabled={!online} className={cx(gold, 'mt-1 bg-gold text-on-gold')}>
+                Download all text
+              </button>
+            )}
+            {offlineAudioSupported && (
+              <button
+                type="button"
+                onClick={() => void audio.downloadAll()}
+                disabled={audioDone || !online}
+                className={cx(gold, textDone ? 'mt-1 bg-gold text-on-gold' : 'border-[1.5px] border-gold-text text-on-hero')}
+              >
+                {audioDone ? 'All audio saved' : `Download all audio · about ${Math.round(AUDIO_LIBRARY_APPROX_BYTES / 1_000_000)} MB`}
+              </button>
+            )}
+          </>
         )}
-      </Card>
+        {!online && <p className="text-sm text-on-hero-body">You are offline. Connect to the internet to download.</p>}
+      </section>
+      {(state.error || audio.error) && (
+        <p role="alert" className="rounded-xl bg-accent-soft p-3 text-sm text-danger">
+          {state.error ?? audio.error}
+        </p>
+      )}
 
-      <ul className="space-y-2">
+      <ul className="flex flex-col gap-2" aria-label="Chapters">
         {CHAPTER_VERSE_COUNTS.map((total, i) => {
           const n = i + 1
-          const have = state.available[n] ?? 0
-          const status = chapterStatus(have, total)
-          const live = state.progress[n]
-          const active = state.running && state.chapter === n
-          const name = chapters.find((c) => c.chapter_number === n)
+          const textHave = state.available[n] ?? 0
+          const text = chapterStatus(textHave, total)
+          const audioHave = audio.saved[i]
+          const audioComplete = audioHave >= total
+          const audioActive = audio.active?.chapter === n
+          const textActive = state.running && state.chapter === n
+          const name = chapters.find((c) => c.chapter_number === n)?.name ?? `Chapter ${n}`
+          const status = audioActive
+            ? 'Downloading audio'
+            : textActive
+              ? 'Downloading text'
+              : audioComplete
+                ? `Audio saved · ${total} verses`
+                : text === 'complete'
+                  ? `Text saved · ${total} verses`
+                  : text === 'partial'
+                    ? `Text partly saved · ${textHave} of ${total} verses`
+                    : 'Not downloaded'
+          const pct = audioActive && audio.active ? Math.round((audio.active.done / audio.active.total) * 100) : null
           return (
-            <li key={n}>
-              <Card className="flex items-center gap-3 p-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">
-                    {n}. {name ? `${name.name} · ${name.translation}` : `Chapter ${n}`}
-                  </p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <ProgressBar className="flex-1" value={(active && live ? live.done : have) / total} label={`Chapter ${n} offline progress`} />
-                    <span className="text-xs tabular-nums text-muted">
-                      {active && live ? live.done : have}/{total}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {status === 'complete' ? (
-                      <span className="inline-flex items-center gap-1 text-success">
-                        <CheckCircle2 size={12} aria-hidden /> Available offline
-                      </span>
-                    ) : status === 'partial' ? (
-                      'Partially saved'
-                    ) : (
-                      'Not downloaded'
-                    )}
-                  </p>
-                </div>
-                {status !== 'complete' && (
-                  <IconButton
-                    icon={active ? Loader2 : CloudDownload}
-                    label={`${status === 'partial' ? 'Resume' : 'Download'} chapter ${n}`}
-                    disabled={state.running || !online}
-                    onClick={() => void manager.downloadChapter(n)}
-                  />
-                )}
-                {have > 0 && <IconButton icon={Trash2} label={`Delete chapter ${n} from this device`} disabled={state.running} onClick={() => setDeleting(n)} />}
-              </Card>
+            <li key={n} className="flex min-h-[66px] items-center gap-3 rounded-[18px] border border-line bg-surface py-1.5 pl-4 pr-2.5">
+              <span className="w-[22px] font-bold text-accent">{n}</span>
+              <span className="min-w-0 flex-1 leading-snug">
+                <span className="block truncate font-deva text-base font-semibold" lang="sa">
+                  {name}
+                </span>
+                <span className="block text-[13px] text-muted">{status}</span>
+              </span>
+              {pct !== null ? (
+                <span className="w-11 text-center text-[13px] font-bold text-accent">{pct}%</span>
+              ) : audioComplete ? (
+                <span role="img" aria-label="Audio saved" className="flex h-11 w-11 items-center justify-center text-success">
+                  <Check size={22} strokeWidth={2.4} aria-hidden />
+                </span>
+              ) : offlineAudioSupported ? (
+                <button
+                  type="button"
+                  aria-label={`Download audio for chapter ${n}`}
+                  disabled={busy || !online}
+                  onClick={() => void audio.downloadChapter(n)}
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-accent disabled:opacity-40"
+                >
+                  {textActive ? <Loader2 size={20} className="animate-spin" aria-hidden /> : <CloudDownload size={20} aria-hidden />}
+                </button>
+              ) : null}
+              {(textHave > 0 || audioHave > 0) && (
+                <button type="button" aria-label={`Delete chapter ${n} from this phone`} disabled={busy} onClick={() => setDeleting(n)} className="flex h-11 w-11 items-center justify-center text-muted disabled:opacity-40">
+                  <Trash2 size={18} aria-hidden />
+                </button>
+              )}
             </li>
           )
         })}
       </ul>
 
-      <AudioLibrarySection chapterNames={Object.fromEntries(chapters.map((c) => [c.chapter_number, c.name]))} />
-
-      <p className="text-xs text-muted">{OFFLINE_LICENSE_NOTE} Verses you simply read are also saved automatically.</p>
+      <button type="button" onClick={() => setConfirmAll(true)} disabled={busy || !anything} className="min-h-12 text-[15px] font-bold text-danger disabled:opacity-40">
+        Delete all downloads
+      </button>
+      <p className="px-1 text-xs text-muted">
+        {quota ? `Storage used: ${formatBytes(quota.usage)} of ${formatBytes(quota.quota)}. ` : ''}
+        {OFFLINE_LICENSE_NOTE} Verses you simply read are also saved automatically. The Gujarati meaning is made on the phone through the internet, so it needs a connection the first time you open a verse; after that it stays saved.
+      </p>
 
       <ConfirmDialog
-        open={confirmClear}
-        title="Delete all offline content?"
-        message="Downloaded and cached verses will be removed from this device. Your bookmarks, notes and progress are not affected."
+        open={confirmAll}
+        title="Delete all downloads?"
+        message="Saved verses and chanting recordings will be removed from this phone. Your bookmarks, notes and progress are not affected."
         confirmLabel="Delete all"
-        onCancel={() => setConfirmClear(false)}
+        onCancel={() => setConfirmAll(false)}
         onConfirm={() => {
-          setConfirmClear(false)
+          setConfirmAll(false)
           void manager.clearAll()
+          void audio.removeAll()
         }}
       />
       <ConfirmDialog
         open={deleting !== null}
-        title={`Delete chapter ${deleting ?? ''} from this device?`}
+        title={`Delete chapter ${deleting ?? ''} from this phone?`}
         message="You can download it again later."
         confirmLabel="Delete"
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
           const n = deleting
           setDeleting(null)
-          if (n) void manager.deleteChapter(n)
+          if (n) {
+            void manager.deleteChapter(n)
+            void audio.removeChapter(n)
+          }
         }}
       />
     </div>

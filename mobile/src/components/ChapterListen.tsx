@@ -1,3 +1,4 @@
+import { bindClosing } from '@shared/text.ts';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Headphones } from 'lucide-react-native';
@@ -5,6 +6,7 @@ import { consumeAutoplay, neighbourVerse, requestAutoplay } from '@shared/player
 import type { VerseRef } from '@shared/player.ts';
 import { devanagariNumber, shlokaLabel } from '@shared/sanskrit.ts';
 import { useAudioPlayer } from '../hooks/useAudioPlayer.ts';
+import { audioController } from '../lib/audioController.ts';
 import { useVerse } from '../hooks/useContent.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { FONT } from '../theme/fonts.ts';
@@ -22,8 +24,10 @@ interface Props {
 /** Listen to a whole adhyay: every shloka is chanted in order, with the one being heard shown above. */
 export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
   const { colors } = useTheme();
-  const [current, setCurrent] = useState(1);
-  const [started, setStarted] = useState(false);
+  // Coming back to the chapter while its recording is still going picks up where it is.
+  const resumed = audioController.getState().chapter === chapter && audioController.getState().verse !== null && audioController.getState().status !== 'idle';
+  const [current, setCurrent] = useState(() => (resumed ? (audioController.getState().verse as number) : 1));
+  const [started, setStarted] = useState(resumed);
   const [failed, setFailed] = useState(false);
   const player = useAudioPlayer(chapter, current, (ref: VerseRef) => setCurrent(ref.verse), { alwaysContinue: true });
   const { verse, loading } = useVerse(chapter, current);
@@ -84,7 +88,7 @@ export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
             <Skeleton width="60%" height={20} />
           </View>
         ) : verse ? (
-          <SanskritText size={20}>{verse.slok}</SanskritText>
+          <SanskritText size={20}>{bindClosing(verse.slok)}</SanskritText>
         ) : (
           <Txt variant="small" center>
             The shloka text is not available right now, but the chanting still plays.

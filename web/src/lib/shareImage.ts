@@ -1,20 +1,32 @@
 import { CARD_SIZES, CARD_TEMPLATES, limitCardTranslation } from '@shared/share.ts'
 import type { CardContent, CardFormat, CardTemplate, CardTemplateId } from '@shared/share.ts'
+import { devanagariNumber } from '@shared/sanskrit.ts'
+import { shlokaLines } from '@shared/text.ts'
 
-const DEVA_SERIF = '"Noto Serif Devanagari", "Noto Sans Devanagari", serif'
-const DEVA_SANS = '"Noto Sans Devanagari", sans-serif'
-const GUJ_SANS = '"Noto Sans Gujarati", sans-serif'
-const LATIN_SERIF = '"Noto Serif", Georgia, serif'
-const LATIN_SANS = 'Inter, system-ui, sans-serif'
+/** The app logo, drawn at the top of every card. */
+async function loadLogo(): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => resolve(null)
+    img.src = '/icon-192.png'
+  })
+}
+
+const DEVA_SERIF = '"Tiro Devanagari Sanskrit", "Mukta", serif'
+const DEVA_SANS = '"Mukta", sans-serif'
+const GUJ_SANS = '"Noto Sans Gujarati", "Mukta", sans-serif'
+const LATIN_SERIF = '"Mukta", system-ui, sans-serif'
+const LATIN_SANS = '"Mukta", system-ui, sans-serif'
 
 /** Wait (briefly) for the web fonts the card needs so canvas text is shaped correctly. */
 export async function ensureCardFonts(): Promise<void> {
   if (!('fonts' in document)) return
   const loads = [
-    document.fonts.load('600 40px "Noto Serif Devanagari"', 'कर्म'),
-    document.fonts.load('400 30px "Noto Sans Devanagari"', 'कर्म'),
+    document.fonts.load('400 40px "Tiro Devanagari Sanskrit"', 'कर्म'),
+    document.fonts.load('400 30px "Mukta"', 'कर्म Karma'),
+    document.fonts.load('700 30px "Mukta"', 'कर्म Karma'),
     document.fonts.load('400 30px "Noto Sans Gujarati"', 'કર્મ'),
-    document.fonts.load('400 30px "Noto Serif"', 'Karma'),
   ]
   await Promise.race([Promise.allSettled(loads), new Promise((r) => setTimeout(r, 2500))])
 }
@@ -102,7 +114,7 @@ function translationFont(content: CardContent, template: CardTemplate): string {
 }
 
 /** Draw a share card at the exact export size (1080 × 1920 or 1080 × 1080). */
-export function drawShareCard(canvas: HTMLCanvasElement, content: CardContent, templateId: CardTemplateId, format: CardFormat): void {
+export function drawShareCard(canvas: HTMLCanvasElement, content: CardContent, templateId: CardTemplateId, format: CardFormat, logo: HTMLImageElement | null = null): void {
   const template = CARD_TEMPLATES[templateId]
   const { width: W, height: H } = CARD_SIZES[format]
   canvas.width = W
@@ -131,9 +143,11 @@ export function drawShareCard(canvas: HTMLCanvasElement, content: CardContent, t
   roundRect(ctx, px, py, pw, ph, 36)
   ctx.fillStyle = template.panel
   ctx.fill()
-  ctx.lineWidth = template.id === 'minimal' ? 2 : 6
+  ctx.lineWidth = 3
+  ctx.globalAlpha = 0.45
   ctx.strokeStyle = template.border
   ctx.stroke()
+  ctx.globalAlpha = 1
 
   const innerX = px + pad
   const innerW = pw - pad * 2
@@ -152,8 +166,14 @@ export function drawShareCard(canvas: HTMLCanvasElement, content: CardContent, t
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = template.accent
-  ctx.font = `700 ${portrait ? 64 : 48}px ${DEVA_SERIF}`
-  ctx.fillText('ॐ', cx, innerTop + (portrait ? 36 : 26))
+  if (logo) {
+    const size = portrait ? 76 : 56
+    roundRect(ctx, cx - size / 2, innerTop + (portrait ? 36 : 26) - size / 2, size, size, size * 0.25)
+    ctx.save()
+    ctx.clip()
+    ctx.drawImage(logo, cx - size / 2, innerTop + (portrait ? 36 : 26) - size / 2, size, size)
+    ctx.restore()
+  }
   ctx.font = `600 ${portrait ? 34 : 28}px ${template.serif ? LATIN_SERIF : LATIN_SANS}`
   ctx.fillText(content.reference.toUpperCase(), cx, innerTop + (portrait ? 98 : 70))
 
@@ -171,8 +191,9 @@ export function drawShareCard(canvas: HTMLCanvasElement, content: CardContent, t
   // Sanskrit
   const slokTop = innerTop + headerH + gap / 2
   divider(innerTop + headerH)
-  const slokFit = fitText(ctx, content.slok, DEVA_SERIF, 600, innerW, slokH, portrait ? 62 : 46, 26, 1.6)
-  drawLines(ctx, slokFit, DEVA_SERIF, 600, cx, slokTop, slokH, template.slokColor)
+  const slokText = shlokaLines(content.slok, devanagariNumber(content.verse)).join('\n')
+  const slokFit = fitText(ctx, slokText, DEVA_SERIF, 400, innerW, slokH, portrait ? 62 : 46, 26, 1.6)
+  drawLines(ctx, slokFit, DEVA_SERIF, 400, cx, slokTop, slokH, template.slokColor)
 
   // Translation
   const transTop = slokTop + slokH + gap / 2
@@ -208,8 +229,9 @@ export function drawShareCard(canvas: HTMLCanvasElement, content: CardContent, t
 
 export async function renderShareBlob(content: CardContent, templateId: CardTemplateId, format: CardFormat): Promise<Blob> {
   await ensureCardFonts()
+  const logo = await loadLogo()
   const canvas = document.createElement('canvas')
-  drawShareCard(canvas, content, templateId, format)
+  drawShareCard(canvas, content, templateId, format, logo)
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not create the image.'))), 'image/png')
   })

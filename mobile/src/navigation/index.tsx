@@ -1,6 +1,6 @@
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import type { Theme as NavTheme } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { Image, View } from 'react-native';
@@ -21,6 +21,7 @@ import SearchScreen from '../screens/SearchScreen.tsx';
 import SavedScreen from '../screens/SavedScreen.tsx';
 import SettingsScreen from '../screens/SettingsScreen.tsx';
 import OfflineScreen from '../screens/OfflineScreen.tsx';
+import { MiniPlayer } from '../components/MiniPlayer.tsx';
 import { navigationRef } from './ref.ts';
 import { useRootNav } from './types.ts';
 import type { RootStackParamList, TabParamList } from './types.ts';
@@ -28,16 +29,21 @@ import type { RootStackParamList, TabParamList } from './types.ts';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
-function SearchAction() {
+function HeaderActions() {
   const nav = useRootNav();
-  return <IconButton icon={Search} label="Search" onPress={() => nav.navigate('Search')} />;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <IconButton icon={Search} label="Search" onPress={() => nav.navigate('Search')} />
+      <IconButton icon={Settings} label="Settings" onPress={() => nav.navigate('Settings')} />
+    </View>
+  );
 }
 
 function BrandTitle() {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Image source={require('../../assets/icon.png')} style={{ width: 28, height: 28, borderRadius: 7 }} accessibilityIgnoresInvertColors />
+      <Image source={require('../../assets/logo-small.png')} style={{ width: 40, height: 40, borderRadius: 10 }} accessibilityIgnoresInvertColors />
       <Text accessibilityRole="header" style={{ fontFamily: FONT.sanskrit, fontSize: 20, lineHeight: 30, color: colors.text }}>
         {SA.appName}
       </Text>
@@ -50,11 +56,21 @@ function Tabs() {
   // Icons fill when focused, like the design's filled Material Symbols.
   const icon =
     (Icon: LucideIcon) =>
-    ({ color, focused }: { color: string; focused: boolean }) => <Icon color={color} size={22} strokeWidth={1.75} fill={focused ? color : 'none'} />;
+    ({ color, focused }: { color: string; focused: boolean }) => (
+      <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? colors.goldPill : 'transparent' }}>
+        <Icon color={color} size={22} strokeWidth={1.75} fill={focused ? color : 'none'} />
+      </View>
+    );
   return (
     <Tab.Navigator
+      tabBar={(props) => (
+        <View>
+          <MiniPlayer />
+          <BottomTabBar {...props} />
+        </View>
+      )}
       screenOptions={{
-        headerRight: () => <SearchAction />,
+        headerRight: () => <HeaderActions />,
         headerRightContainerStyle: { paddingRight: 8 },
         headerTitleAlign: 'left',
         headerStyle: { backgroundColor: colors.bg, borderBottomWidth: 1, borderBottomColor: colors.border },
@@ -62,15 +78,14 @@ function Tabs() {
         headerTitleStyle: { fontFamily: FONT.headline, fontSize: 20, color: colors.text },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarLabelStyle: { fontFamily: FONT.bodyMedium, fontSize: 11, letterSpacing: 0.3 },
+        tabBarLabelStyle: { fontFamily: FONT.bodyMedium, fontSize: 12 },
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, borderTopWidth: 1 },
       }}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ headerTitle: () => <BrandTitle />, title: 'Gita Saarthi', tabBarLabel: 'Home', tabBarIcon: icon(House) }} />
-      <Tab.Screen name="Read" component={ReadScreen} options={{ tabBarIcon: icon(BookOpen) }} />
-      <Tab.Screen name="Explore" component={ExploreScreen} options={{ tabBarIcon: icon(Compass) }} />
-      <Tab.Screen name="Saved" component={SavedScreen} options={{ tabBarIcon: icon(Bookmark) }} />
-      <Tab.Screen name="Settings" component={SettingsScreen} options={{ tabBarIcon: icon(Settings) }} />
+      <Tab.Screen name="Read" component={ReadScreen} options={{ title: 'Chapters', tabBarLabel: 'Chapters', tabBarIcon: icon(BookOpen) }} />
+      <Tab.Screen name="Explore" component={ExploreScreen} options={{ tabBarLabel: 'Explore', tabBarIcon: icon(Compass) }} />
+      <Tab.Screen name="Saved" component={SavedScreen} options={{ tabBarLabel: 'Saved', tabBarIcon: icon(Bookmark) }} />
     </Tab.Navigator>
   );
 }
@@ -96,6 +111,17 @@ export default function RootNavigator() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <NavigationContainer ref={navigationRef} theme={navTheme}>
         <Stack.Navigator
+          // The chanting keeps playing across screens: other screens show the mini player at the bottom (the tabs carry it above their bar).
+          screenLayout={({ route, children }) =>
+            route.name === 'Tabs' ? (
+              children
+            ) : (
+              <View style={{ flex: 1 }}>
+                <View style={{ flex: 1 }}>{children}</View>
+                <MiniPlayer screen={route} />
+              </View>
+            )
+          }
           screenOptions={{
             headerTitleStyle: { fontFamily: SERIF, fontSize: 17, color: colors.text },
             headerTitleAlign: 'center',
@@ -110,6 +136,7 @@ export default function RootNavigator() {
           <Stack.Screen name="Verse" component={VerseScreen} options={({ route }) => ({ title: `${shlokaLabel(route.params.verse)} / ${devanagariNumber(verseCount(route.params.chapter))}` })} />
           <Stack.Screen name="Topic" component={TopicScreen} options={{ title: 'Life Wisdom' }} />
           <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Search' }} />
+          <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
           <Stack.Screen name="Offline" component={OfflineScreen} options={{ title: 'Offline content' }} />
         </Stack.Navigator>
       </NavigationContainer>

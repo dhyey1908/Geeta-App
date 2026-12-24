@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
-import { Text } from '../theme/Text.tsx';
+import { Image, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { VerseRef } from '@shared/types.ts';
 import { localDateKey } from '@shared/daily.ts';
@@ -85,8 +84,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   if (!ready) {
     return (
-      <View accessibilityLabel="Loading" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: THEMES.light.colors.bg }}>
-        <Text style={{ color: THEMES.light.colors.accent, fontSize: 48 }}>ॐ</Text>
+      <View accessibilityLabel="Loading" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: THEMES.dark.colors.bg }}>
+        <Image source={require('../../assets/logo-full.png')} style={{ width: 120, height: 120, borderRadius: 28 }} accessibilityIgnoresInvertColors />
       </View>
     );
   }

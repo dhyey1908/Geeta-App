@@ -8,11 +8,13 @@ import ReadPage from './pages/ReadPage.tsx'
 import ChapterPage from './pages/ChapterPage.tsx'
 import VersePage from './pages/VersePage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
+import WelcomePage, { FirstLaunchGate } from './pages/WelcomePage.tsx'
 
 // Less frequently used screens are loaded on demand.
 const SavedPage = lazy(() => import('./pages/SavedPage.tsx'))
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage.tsx'))
+const PlayerPage = lazy(() => import('./pages/PlayerPage.tsx'))
 const OfflinePage = lazy(() => import('./pages/OfflinePage.tsx'))
 const ExplorePage = lazy(() => import('./pages/ExplorePages.tsx').then((m) => ({ default: m.ExplorePage })))
 const TopicPage = lazy(() => import('./pages/ExplorePages.tsx').then((m) => ({ default: m.TopicPage })))
@@ -33,7 +35,9 @@ export default function App() {
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route element={<Layout />}>
-              <Route index element={<HomePage />} />
+              <Route index element={<FirstLaunchGate><HomePage /></FirstLaunchGate>} />
+              <Route path="welcome" element={<WelcomePage />} />
+              <Route path="player/:chapterNumber/:verseNumber" element={<PlayerPage />} />
               <Route path="read" element={<ReadPage />} />
               <Route path="chapter/:chapterNumber" element={<ChapterPage />} />
               <Route path="verse/:chapterNumber/:verseNumber" element={<VersePage />} />

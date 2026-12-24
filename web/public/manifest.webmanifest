@@ -4,8 +4,8 @@
   "description": "Read the Bhagavad Gita with translations and commentaries, offline.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#003E2E",
+  "background_color": "#0E2B34",
+  "theme_color": "#0E2B34",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }

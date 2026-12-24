@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createMemoryKV } from '../storage.ts';
 import { addBookmark, createBookmarksStore, filterBookmarks, isBookmarked, migrateBookmarks, removeBookmark, sortBookmarks, toggleBookmark } from '../bookmarks.ts';
 import { addNote, createNotesStore, deleteNote, filterNotes, migrateNotes, notesForVerse, updateNote } from '../notes.ts';
-import { chapterProgress, continueTarget, createProgressStore, markRead, migrateProgress, overallProgress, setLastRead, unmarkRead } from '../progress.ts';
+import { chapterProgress, continueTarget, createProgressStore, currentStreak, markRead, migrateProgress, overallProgress, setLastRead, unmarkRead } from '../progress.ts';
 import { DEFAULT_SETTINGS, createSettingsStore, migrateSettings, orderedTranslationLanguages, patchSettings } from '../settings.ts';
 import { localDateKey, loadDailyShloka, pickDailyVerse, resolveDailyShloka, indexToVerse, verseToIndex } from '../daily.ts';
 import { CHAPTER_VERSE_COUNTS, STORAGE_KEYS, TOTAL_VERSES } from '../constants.ts';
@@ -91,7 +91,7 @@ test('progress: no double counting, accurate totals, continue target', () => {
 test('settings: validation, defaults and invariants', () => {
   assert.deepEqual(migrateSettings(null), DEFAULT_SETTINGS);
   const s = migrateSettings({ theme: 'neon', sanskritFontSize: 'xl', preferredLanguage: 'gu', commentaryAuthor: 'nobody', notifications: { enabled: true, hour: 99, minute: 30 } });
-  assert.equal(s.theme, 'system');
+  assert.equal(s.theme, 'dark');
   assert.equal(s.sanskritFontSize, 'xl');
   assert.equal(s.preferredLanguage, 'gu');
   assert.equal(s.commentaryAuthor, DEFAULT_SETTINGS.commentaryAuthor);
@@ -216,4 +216,20 @@ test('reminder helpers', () => {
   assert.equal(shouldFireWebReminder(at(7, 59), 8, 0, null, '2026-12-01'), false);
   assert.equal(shouldFireWebReminder(at(8, 10), 8, 0, '2026-12-01', '2026-12-01'), false);
   assert.equal(shouldFireWebReminder(at(21, 0), 8, 0, null, '2026-12-01'), false);
+});
+
+test('progress: reading days build a streak that survives until the end of the next day', () => {
+  const day = (iso: string) => new Date(`${iso}T12:00:00`).getTime();
+  let p: ProgressState = migrateProgress(null);
+  assert.equal(currentStreak(p, '2026-03-10'), 0);
+  p = setLastRead(p, 1, 1, day('2026-03-08'));
+  p = markRead(p, 1, 1, undefined, day('2026-03-09'));
+  p = setLastRead(p, 1, 2, day('2026-03-10'));
+  assert.deepEqual(p.days, ['2026-03-08', '2026-03-09', '2026-03-10']);
+  assert.equal(currentStreak(p, '2026-03-10'), 3);
+  assert.equal(currentStreak(p, '2026-03-11'), 3, 'still alive the day after, until midnight passes without reading');
+  assert.equal(currentStreak(p, '2026-03-12'), 0);
+  // Opening the same verse again the same day does not add a duplicate day; invalid saved days are dropped.
+  assert.equal(setLastRead(p, 1, 2, day('2026-03-10')), p);
+  assert.deepEqual(migrateProgress({ completed: {}, days: ['2026-03-02', 'nope', 5, '2026-03-02'] }).days, ['2026-03-02']);
 });

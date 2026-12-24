@@ -1,3 +1,4 @@
+import { bindClosing } from '@shared/text.ts';
 import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
@@ -31,7 +32,7 @@ export function ExploreScreen() {
 
   return (
     <Screen>
-      <PageHeader title="Geeta for every life situation" subtitle="Verses chosen for the questions we all face. Pick a theme to begin." />
+      <PageHeader title="Gita for every life situation" subtitle="Verses chosen for the questions we all face. Pick a theme to begin." />
       <View style={{ justifyContent: 'center' }}>
         <Search size={18} color={colors.textSecondary} style={{ position: 'absolute', left: 12, zIndex: 1 }} />
         <TextInput
@@ -103,7 +104,7 @@ function TopicVerseCard({ item }: { item: TopicVerse }) {
   return (
     <Card style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="link" onPress={() => nav.navigate('Verse', { chapter: item.chapter, verse: item.verse })} style={{ minHeight: 36, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="link" onPress={() => nav.navigate('Verse', { chapter: item.chapter, verse: item.verse })} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 14 }}>
             Bhagavad Gita {item.chapter}.{item.verse}
           </Text>
@@ -122,7 +123,7 @@ function TopicVerseCard({ item }: { item: TopicVerse }) {
         <ErrorState message={error ?? 'Could not load this verse.'} onRetry={retry} offline={/offline/i.test(error ?? '')} />
       ) : (
         <View style={{ gap: 12 }}>
-          <SanskritText>{verse.slok}</SanskritText>
+          <SanskritText>{bindClosing(verse.slok)}</SanskritText>
           {text ? (
             <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, gap: 4 }}>
               <BodyText size={14}>{text}</BodyText>

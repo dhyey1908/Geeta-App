@@ -1,3 +1,4 @@
+import { bindClosing } from '@shared/text.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
@@ -95,7 +96,7 @@ function BookmarkRow({ item, onRemove }: { item: BookmarkItem; onRemove: () => v
         <Txt variant="tiny">Saved {formatDate(item.timestamp)}</Txt>
         {slok ? (
           <Text numberOfLines={3} style={{ marginTop: 8, fontSize: 17, lineHeight: 28, fontWeight: '600', color: colors.text }}>
-            {slok}
+            {bindClosing(slok)}
           </Text>
         ) : (
           <Txt variant="muted" style={{ marginTop: 8 }}>
@@ -185,7 +186,7 @@ function NotesTab() {
         shown.map((n) => (
           <View key={n.id} style={{ gap: 4 }}>
             <NoteCard note={n} showRef onEdit={() => setEditing(n)} onDelete={() => setDeleting(n)} />
-            <Pressable accessibilityRole="link" onPress={() => nav.navigate('Verse', { chapter: n.chapter, verse: n.verse })} style={{ minHeight: 36, justifyContent: 'center', marginLeft: 4 }}>
+            <Pressable accessibilityRole="link" onPress={() => nav.navigate('Verse', { chapter: n.chapter, verse: n.verse })} style={{ minHeight: 44, justifyContent: 'center', marginLeft: 4 }}>
               <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 14 }}>
                 Open verse {n.chapter}.{n.verse}
               </Text>

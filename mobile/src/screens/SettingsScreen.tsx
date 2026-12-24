@@ -71,7 +71,7 @@ export default function SettingsScreen() {
     if (status !== 'granted') status = await requestReminderPermission();
     setPermission(status);
     if (status === 'granted') setNotifications({ enabled: true });
-    else setNotice('Notifications are blocked. Allow them in your device settings, then try again.');
+    else if (status !== 'denied') setNotice('Notifications were not allowed. Allow them in your device settings, then try again.');
   };
 
   const setTime = (hour: number, minute: number) => {

@@ -29,6 +29,14 @@ const GUJARATI_SCRIPT = /[઀-૿]/;
 const ERROR_MARKERS = /MYMEMORY WARNING|QUERY LENGTH LIMIT|PLEASE SELECT TWO DISTINCT|INVALID LANGUAGE|NO QUERY SPECIFIED|YOU USED ALL AVAILABLE|IS AN INVALID TARGET|IS AN INVALID SOURCE/i;
 const QUOTA_MARKERS = /MYMEMORY WARNING|YOU USED ALL AVAILABLE/i;
 
+/**
+ * The translation service sometimes leaves a Sanskrit term in Devanagari ("સાંख्યયોગ"). Gujarati letters sit
+ * at a fixed offset from Devanagari, so any stray letters and signs are rewritten in Gujarati script.
+ */
+export function cleanGujarati(text: string): string {
+  return text.replace(/[\u0901-\u0963]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x180));
+}
+
 /** True when `text` looks like a real Gujarati translation rather than an API error message. */
 export function isUsableGujarati(text: unknown): text is string {
   return typeof text === 'string' && text.trim().length > 0 && GUJARATI_SCRIPT.test(text) && !ERROR_MARKERS.test(text);
@@ -70,7 +78,7 @@ export function createGujaratiService(options: GujaratiServiceOptions): Gujarati
     try {
       const cached = await kv.getItem(key);
       if (cached == null) return null;
-      if (isUsableGujarati(cached)) return cached;
+      if (isUsableGujarati(cached)) return cleanGujarati(cached);
       // Earlier versions cached API error text as a translation. Drop it.
       await kv.removeItem(key);
     } catch {
@@ -109,7 +117,7 @@ export function createGujaratiService(options: GujaratiServiceOptions): Gujarati
         if (!isUsableGujarati(translated)) {
           return { ok: false, reason: 'invalid', message: 'The translation service did not return a usable Gujarati translation.' };
         }
-        return { ok: true, text: translated.trim() };
+        return { ok: true, text: cleanGujarati(translated.trim()) };
       } catch {
         lastMessage = 'Could not reach the translation service. Check your connection.';
       } finally {

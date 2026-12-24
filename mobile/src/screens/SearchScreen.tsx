@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
 import { ArrowRight, BookOpen, Clock, CloudDownload, Search as SearchIcon, X } from 'lucide-react-native';
-import { TOTAL_CHAPTERS } from '@shared/constants.ts';
+import { TOTAL_CHAPTERS, TOTAL_VERSES } from '@shared/constants.ts';
 import { SEARCH_LANG_LABEL, chaptersMissingFromIndex, pushSearchHistory, saveSearchHistory, search } from '@shared/search.ts';
 import type { SearchLang } from '@shared/search.ts';
 import { kv, loadSearchHistory, searchIndex } from '../services/index.ts';
 import { useChapters } from '../hooks/useContent.ts';
-import { useDebounced, useSearchIndexVersion } from '../hooks/useStore.ts';
+import { useDebounced, useDownloads, useSearchIndexVersion } from '../hooks/useStore.ts';
 import { useRootNav } from '../navigation/types.ts';
 import { FONT } from '../theme/fonts.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
@@ -28,6 +28,7 @@ export default function SearchScreen() {
   const [history, setHistory] = useState<string[]>([]);
   const debounced = useDebounced(query, 250);
   const indexVersion = useSearchIndexVersion();
+  const { state: dl } = useDownloads();
 
   useEffect(() => {
     void loadSearchHistory(kv).then(setHistory);
@@ -93,12 +94,16 @@ export default function SearchScreen() {
       {missing.length > 0 ? (
         <Card style={{ backgroundColor: colors.accentSoft, gap: 8 }}>
           <Txt variant="small">
-            Verse search covers {searchIndex.size()} verses saved on this device ({covered} of {TOTAL_CHAPTERS} chapters fully). Chapter names, references and topics are always searchable.
+            {dl.running
+              ? `Getting ready to search every verse: ${searchIndex.size()} of ${TOTAL_VERSES} verses are on this device so far. Results improve as this fills in.`
+              : `Verse search covers ${searchIndex.size()} of ${TOTAL_VERSES} verses on this device (${covered} of ${TOTAL_CHAPTERS} chapters fully). It fills in by itself when you are online. Chapter names, references and topics are always searchable.`}
           </Txt>
-          <Pressable accessibilityRole="link" onPress={() => nav.navigate('Offline')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 }}>
-            <CloudDownload size={16} color={colors.accent} />
-            <Text style={{ color: colors.accent, fontWeight: '600' }}>Download chapters</Text>
-          </Pressable>
+          {!dl.running ? (
+            <Pressable accessibilityRole="link" onPress={() => nav.navigate('Offline')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}>
+              <CloudDownload size={16} color={colors.accent} />
+              <Text style={{ color: colors.accent, fontWeight: '600' }}>Download now</Text>
+            </Pressable>
+          ) : null}
         </Card>
       ) : null}
 
@@ -118,7 +123,7 @@ export default function SearchScreen() {
                   setHistory([]);
                   void saveSearchHistory(kv, []);
                 }}
-                style={{ minHeight: 36, justifyContent: 'center' }}
+                style={{ minHeight: 44, justifyContent: 'center' }}
               >
                 <Text style={{ color: colors.accent, fontWeight: '600' }}>Clear</Text>
               </Pressable>

@@ -330,5 +330,5 @@ test('share: composes content, plain text fallback, limits long text, fits fonts
   const small = fitFontSize({ text: 'क'.repeat(400), boxWidth: 900, boxHeight: 400, maxSize: 80, minSize: 24 });
   assert.ok(big > small);
   assert.ok(small >= 24);
-  assert.equal(Object.keys(CARD_TEMPLATES).length, 5);
+  assert.equal(Object.keys(CARD_TEMPLATES).length, 4);
 });

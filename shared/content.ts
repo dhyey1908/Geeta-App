@@ -9,6 +9,7 @@ import type { Chapter, Verse } from './types.ts';
 import type { KeyValueStore } from './storage.ts';
 import { readJSON } from './storage.ts';
 import { renumberVerseMarker, sourceVerseCount, toSourceVerse } from './numbering.ts';
+import { isSkippedVerseText, primaryTranslation } from './verseContent.ts';
 import {
   API_BASE_URL,
   CHAPTER_VERSE_COUNTS,
@@ -84,14 +85,21 @@ export function validateChapters(data: unknown): Chapter[] | null {
 
 /** Chapter titles where the source differs from the name Gita Press gives the chapter. */
 export const CHAPTER_NAME_OVERRIDES: Readonly<Record<number, Pick<Chapter, 'name' | 'translation' | 'transliteration'>>> = {
+  1: { name: 'अर्जुनविषादयोग', translation: 'Arjuna Vishada Yoga', transliteration: 'Arjun Viṣhād Yog' }, // one spelling (the source mixes Visada / Vishada)
   6: { name: 'आत्मसंयमयोगः', translation: 'Atma Sanyama Yoga', transliteration: 'Ātma Saṁyama Yog' },
 };
 
 /** The chapter list in the app's (Gita Press) numbering and titles, whatever the source says. */
+const fixTypos = (s: string) => s.replace(/\bof the of\b/giu, 'of the');
+
+const fixHindiTypos = (text: unknown): string => (typeof text === 'string' ? text.replace(/विशाद/gu, 'विषाद') : (text as string));
+
 export function normalizeChapters(chapters: readonly Chapter[]): Chapter[] {
   return chapters.map((c, i) => ({
     ...c,
     ...CHAPTER_NAME_OVERRIDES[c.chapter_number],
+    summary: { ...c.summary, en: fixTypos(c.summary.en), hi: fixHindiTypos(c.summary.hi) },
+    meaning: { ...c.meaning, en: fixTypos(c.meaning.en), hi: fixHindiTypos(c.meaning.hi) },
     verses_count: CHAPTER_VERSE_COUNTS[i] ?? c.verses_count,
   }));
 }
@@ -261,11 +269,29 @@ export function createContentService(options: ContentServiceOptions): ContentSer
     return promise;
   }
 
+  /**
+   * When no Hindi translator wrote anything for this verse (12.3 and 12.18 in the source), the next verse's
+   * Hindi translation is used and labelled with both numbers: those verses are one sentence in the original.
+   */
+  async function withBorrowedMeaning(data: Verse): Promise<Verse> {
+    const skipped = typeof data.rams?.ht === 'string' && isSkippedVerseText(data.rams.ht);
+    if (!skipped || primaryTranslation(data, 'hi') || !isValidVerseRef(data.chapter, data.verse + 1)) return data;
+    try {
+      const next = (await getStoredVerse(data.chapter, data.verse + 1)) ?? (await fetchAndStore(data.chapter, data.verse + 1));
+      const raw = next.rams?.ht;
+      if (typeof raw !== 'string' || isSkippedVerseText(raw)) return data;
+      const marked = raw.replace(/^(\s*[।|]{1,2}\s*)(\d+)\.(\d+)(\s*[।|]{1,2})/u, `$1${data.chapter}.${data.verse} -- $2.$3$4`);
+      return { ...data, rams: { author: next.rams?.author ?? 'Swami Ramsukhdas', ...data.rams, ht: marked } };
+    } catch {
+      return data;
+    }
+  }
+
   async function getVerse(chapter: number, verse: number): Promise<Verse> {
     const stored = await getStoredVerse(chapter, verse);
-    if (stored) return stored;
+    if (stored) return withBorrowedMeaning(stored);
     try {
-      return await fetchAndStore(chapter, verse);
+      return await withBorrowedMeaning(await fetchAndStore(chapter, verse));
     } catch (err) {
       if (err instanceof ContentError && err.code === 'offline') {
         throw new ContentError('offline', 'You are offline and this verse has not been downloaded yet. Download the chapter from Settings → Offline content.');

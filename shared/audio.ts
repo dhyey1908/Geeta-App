@@ -6,7 +6,7 @@ import type { TranslationLanguage, Verse } from './types.ts';
 import { RECITATION_BASE_URL } from './constants.ts';
 import { audioUrlFor } from './player.ts';
 import { primaryTranslation } from './verseContent.ts';
-import { stripVerseMarker } from './text.ts';
+import { cleanSourceText } from './text.ts';
 
 /** What can be read aloud: the Sanskrit verse or a translation. Commentaries are never spoken. */
 export type SpeechSource = 'sa' | TranslationLanguage;
@@ -48,6 +48,13 @@ export const RECITATION_FALLBACK_NOTE: Record<RecitationFallback, string> = {
   offline: 'You are offline, so the verse is read with your device’s voice instead of the chanting recording.',
   unavailable: 'The chanting recording could not be loaded, so the verse is read with your device’s voice.',
 };
+/** Shown with a Retry button when the chanting recording cannot be played and nothing else is reading the verse. */
+export const RECITATION_FAILED_MESSAGE: Record<RecitationFallback, string> = {
+  offline: 'You are offline and this recording is not saved on this device. Connect to the internet and try again, or save the chapter’s audio from the Offline page.',
+  unavailable: 'The chanting recording could not be loaded. Check your connection and try again.',
+};
+/** Shown up front when the device is offline and this verse's recording is not saved. */
+export const RECITATION_NOT_SAVED_NOTE = 'You are offline and this recording is not saved on this device, so it may not play.';
 export const SPEECH_SPEED_LABEL: Record<SpeechSpeed, string> = { slow: 'Slow', normal: 'Normal' };
 
 /** Preferred BCP-47 locales per source, best first. Few devices ship a Sanskrit voice, so it falls back to Hindi. */
@@ -64,7 +71,7 @@ const TRAILING_MARKER = new RegExp(`[।॥|]{1,2}\\s*${DIGIT}+\\s*[.\\-:]\\s*${
 
 /** Make scripture text comfortable for a speech engine (no markers, one line, pauses kept). */
 export function normalizeForSpeech(text: string): string {
-  return stripVerseMarker(text)
+  return cleanSourceText(text)
     .replace(TRAILING_MARKER, '')
     .replace(/॥|।।/gu, '।')
     .replace(/\s*\n+\s*/gu, ' ')

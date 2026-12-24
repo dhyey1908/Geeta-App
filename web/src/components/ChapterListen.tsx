@@ -1,9 +1,11 @@
+import { bindClosing } from '@shared/text.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Headphones } from 'lucide-react'
 import { consumeAutoplay, neighbourVerse, requestAutoplay } from '@shared/player.ts'
 import type { VerseRef } from '@shared/player.ts'
 import { devanagariNumber, shlokaLabel } from '@shared/sanskrit.ts'
 import { useAudioPlayer } from '../hooks/useAudioPlayer.ts'
+import { audioController } from '../lib/audioController.ts'
 import { useVerse } from '../hooks/useContent.ts'
 import { AudioControls } from './AudioPlayer.tsx'
 import { Button, Card, Skeleton } from './ui.tsx'
@@ -17,8 +19,10 @@ interface Props {
 
 /** Listen to a whole adhyay: every shloka is chanted in order, with the one being heard shown above. */
 export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
-  const [current, setCurrent] = useState(1)
-  const [started, setStarted] = useState(false)
+  // Coming back to the chapter while its recording is still going picks up where it is.
+  const resumed = audioController.getState().chapter === chapter && audioController.getState().verse !== null && audioController.getState().status !== 'idle'
+  const [current, setCurrent] = useState(() => (resumed ? (audioController.getState().verse as number) : 1))
+  const [started, setStarted] = useState(resumed)
   const [failed, setFailed] = useState(false)
   const player = useAudioPlayer(chapter, current, (ref: VerseRef) => setCurrent(ref.verse), { alwaysContinue: true })
   const { verse, loading } = useVerse(chapter, current)
@@ -77,7 +81,7 @@ export function ChapterListen({ chapter, total, onActiveVerse }: Props) {
           </div>
         ) : verse ? (
           <p className="sanskrit text-center" lang="sa">
-            {verse.slok}
+            {bindClosing(verse.slok)}
           </p>
         ) : (
           <p className="text-center text-sm text-muted">The shloka text is not available right now, but the chanting still plays.</p>

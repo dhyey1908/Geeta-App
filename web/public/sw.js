@@ -6,10 +6,10 @@
  *  - same-origin assets and Google Fonts: stale-while-revalidate
  *  - API calls (vedicscriptures / mymemory): never intercepted
  */
-const CACHE = 'gita-saarthi-shell-v2';
+const CACHE = 'gita-saarthi-shell-v3';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon-192.png', '/manifest.webmanifest'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/logo-small.png', '/logo-full.png', '/manifest.webmanifest'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

@@ -197,9 +197,11 @@ function lastBoundary(window: string, re: RegExp): number {
  */
 export function stripVerseMarker(text: string): string {
   let out = text.trim();
+  // A marker may cover several verses: "।।1.4 -- 1.6।।" (the API repeats one combined translation for each).
+  const range = '(?:\\s*(?:--|[–—-])\\s*\\d+(?:\\s*[.\\-:]\\s*\\d+)?)?';
   const patterns = [
-    /^[।|॥]{1,2}\s*\d+\s*[.\-:]\s*\d+\s*[।|॥]{1,2}\s*/u,
-    /^\d+\s*[.\-:]\s*\d+\s*(?:[।|॥]{1,2}|[.:])?\s*/u,
+    new RegExp(`^[।|॥]{1,2}\\s*\\d+\\s*[.\\-:]\\s*\\d+${range}\\s*[।|॥]{1,3}\\s*`, 'u'),
+    new RegExp(`^\\d+\\s*[.\\-:]\\s*\\d+${range}\\s*(?:[।|॥]{1,2}|[.:])?\\s*`, 'u'),
   ];
   for (let i = 0; i < 2; i++) {
     for (const p of patterns) out = out.replace(p, '');
@@ -207,7 +209,135 @@ export function stripVerseMarker(text: string): string {
   return out.trim();
 }
 
+const RANGE_MARKER = /^[।|॥]{1,2}\s*(\d+)\s*[.\-:]\s*(\d+)\s*(?:--|[–—-])\s*(?:(\d+)\s*[.\-:]\s*)?(\d+)\s*[।|॥]{1,2}/u;
+
+/**
+ * "1.4–1.6" when the text opens with a marker that covers several verses, otherwise null.
+ * `toAppVerse` converts the source's verse numbers (chapter 13 counts one extra opening verse).
+ */
+export function parseVerseRange(raw: string, toAppVerse: (chapter: number, verse: number) => number | null = (_c, v) => v): string | null {
+  const m = RANGE_MARKER.exec(raw.trim());
+  if (!m) return null;
+  const c1 = Number(m[1]);
+  const c2 = m[3] ? Number(m[3]) : c1;
+  const v1 = toAppVerse(c1, Number(m[2]));
+  const v2 = toAppVerse(c2, Number(m[4]));
+  if (v1 === null || v2 === null || (c1 === c2 && v1 >= v2)) return null;
+  return `${c1}.${v1}–${c2}.${v2}`;
+}
+
+const FOOTNOTE = /\s*\(\s*टिप्पणी[^)]*\)/gu;
+const DOUBLED_SIGN = /([\u093E-\u094D\u0962\u0963])\1+/gu;
+
+/**
+ * Translation and commentary text ready to show: the leading verse marker (also ranges) and the
+ * source's footnote references "(टिप्पणी प0 1.2)" are removed, a vowel sign typed twice is collapsed,
+ * and for English the hard line breaks of the printed edition are joined (blank lines stay).
+ * Never used on the Sanskrit shloka itself.
+ */
+export function cleanSourceText(raw: string, opts: { joinLines?: boolean } = {}): string {
+  // The source puts a label in front of a few texts (18.2) and has a stray "?" where a comma belongs.
+  let out = stripVerseMarker(raw.replace(/^\s*Hindi (?:Translation|Commentary) By Swami Ramsukhdas\s*/iu, '').replace(/यज्ञ\? दान/gu, 'यज्ञ, दान'));
+  if (FOOTNOTE.test(out)) {
+    FOOTNOTE.lastIndex = 0;
+    out = out.replace(FOOTNOTE, '').replace(/[ \t\u00a0]+([।,;])/gu, '$1');
+  }
+  FOOTNOTE.lastIndex = 0;
+  out = out.replace(DOUBLED_SIGN, '$1').replace(/[ \t\u00a0]{2,}/gu, ' ');
+  if (opts.joinLines) out = out.replace(/([^\n])\n(?!\n)/gu, '$1 ');
+  return stripVerseMarker(out).trim();
+}
+
+const NBSP = '\u00a0';
+const CLOSING_TOKEN = /^[|।॥0-9\u0966-\u096F.\-:]+$/u;
+
+/**
+ * Keep each line's closing danda and verse number glued to the last word (no-break spaces),
+ * so a narrow screen or large text never leaves "||१-१||" alone on a line.
+ */
+export function bindClosing(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const tokens = line.trim().split(/\s+/u);
+      let i = tokens.length;
+      while (i > 1 && CLOSING_TOKEN.test(tokens[i - 1])) i--;
+      if (i === tokens.length || i < 1) return line;
+      // The hyphen inside "||1-1||" must not be a place to break either.
+      // A line may also break right after a bar or danda, so those get a word joiner behind them.
+      const tail = tokens
+        .slice(i - 1)
+        .join(NBSP)
+        .replace(/-/gu, '\u2011')
+        .replace(/([|।॥])(?=[^\s\u2060])/gu, '$1\u2060');
+      return [...tokens.slice(0, i - 1), tail].join(' ');
+    })
+    .join('\n');
+}
+
 export function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
+const SOURCE_MARKER_AT_END = /\s*[|।॥]{1,2}\s*[0-9\u0966-\u096F]+(?:\s*[.\-\u2013:]\s*[0-9\u0966-\u096F]+)*\s*[|।॥]{1,2}\s*$/u;
+/** The source's closing "||2-47||" reference removed from the end of a shloka or its transliteration. */
+export function stripClosingMarker(text: string): string {
+  return text.replace(SOURCE_MARKER_AT_END, '').trim();
+}
+
+const DANDA_ONLY = /^[।॥]+$/u;
+/** A half-verse longer than this (in letters) is shown as two lines of a four-line shloka. */
+const LINE_SPLIT_AT = 22;
+
+function splitAtMiddleWord(words: string[]): [string[], string[]] {
+  if (words.length < 2) return [words, []];
+  let best = 1;
+  let bestGap = Infinity;
+  let left = 0;
+  const total = words.reduce((n, w) => n + [...w].length, 0) + (words.length - 1);
+  for (let i = 1; i < words.length; i++) {
+    left += [...words[i - 1]].length + (i > 1 ? 1 : 0);
+    const gap = Math.abs(left - (total - left - 1));
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = i;
+    }
+  }
+  return [words.slice(0, best), words.slice(best)];
+}
+
+/**
+ * The shloka as display lines: the source's "|" and "||N-N||" become ।  and ॥N॥ (when a verse number
+ * is given), each half-verse longer than ~22 letters is split at the word nearest its middle so the
+ * shloka reads as four short lines, and every closing mark is glued to its last word (see bindClosing)
+ * so no line ever starts with ।, ॥ or the verse number. The Sanskrit words themselves are never changed.
+ */
+export function shlokaLines(slok: string, verseNumber?: string): string[] {
+  const body = slok.replace(/\r/gu, '').trim().replace(SOURCE_MARKER_AT_END, '');
+  const sourceLines = body
+    .split(/\n+/u)
+    .map((l) => l.replace(/\|\|/gu, '॥').replace(/\|/gu, '।').trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  sourceLines.forEach((line, index) => {
+    const last = index === sourceLines.length - 1;
+    const tokens = line.split(/\s+/u).filter(Boolean);
+    let closing = '';
+    while (tokens.length > 1 && DANDA_ONLY.test(tokens[tokens.length - 1])) closing = tokens.pop() + closing;
+    // A danda written against the last word ("उवाच।") is separated so the line can be measured and re-closed.
+    const lastToken = tokens[tokens.length - 1];
+    const attached = /^(.*?)([।॥]+)$/u.exec(lastToken);
+    if (attached && attached[1]) {
+      tokens[tokens.length - 1] = attached[1];
+      closing = attached[2] + closing;
+    }
+    if (last) closing = verseNumber ? `॥${verseNumber}॥` : '॥';
+    const letters = tokens.reduce((n, w) => n + [...w].length, 0) + tokens.length - 1;
+    const parts = letters > LINE_SPLIT_AT && tokens.length > 1 ? splitAtMiddleWord(tokens) : [tokens, []];
+    const pieces = parts.filter((p) => p.length > 0).map((p) => p.join(' '));
+    if (closing) pieces[pieces.length - 1] += ` ${closing}`;
+    out.push(...pieces);
+  });
+  return bindClosing(out.join('\n')).split('\n');
 }

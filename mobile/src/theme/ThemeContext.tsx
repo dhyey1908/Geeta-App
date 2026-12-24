@@ -43,3 +43,30 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
+
+/**
+ * Re-colours everything inside it for the teal "hero" card (cream text, gold buttons), so the same
+ * Card, Txt and Button components look right on the Home hero without special cases.
+ */
+export function HeroTone({ children }: { children: ReactNode }) {
+  const parent = useTheme();
+  const value = useMemo<ThemeValue>(() => {
+    const c = parent.colors;
+    const colors = {
+      ...c,
+      bg: c.hero,
+      surface: c.hero,
+      surfaceAlt: c.heroDeep,
+      surfaceHigh: 'rgba(255,245,225,0.22)',
+      border: 'rgba(255,245,225,0.25)',
+      outline: c.gold,
+      text: c.onHero,
+      textSecondary: c.onHeroBody,
+      accent: c.gold,
+      accentSoft: c.heroDeep,
+      onAccent: c.onGold,
+    };
+    return { ...parent, colors };
+  }, [parent]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}

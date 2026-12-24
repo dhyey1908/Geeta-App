@@ -5,7 +5,7 @@ import { createPersistedStore } from './storage.ts';
 import { STORAGE_KEYS } from './constants.ts';
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: 'system',
+  theme: 'dark',
   sanskritFontSize: 'base',
   translationFontSize: 'base',
   preferredLanguage: 'hi',

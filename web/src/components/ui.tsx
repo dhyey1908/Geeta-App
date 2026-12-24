@@ -1,6 +1,8 @@
+import { useGoBack } from '../lib/useGoBack.ts'
 import { useEffect, useId, useRef } from 'react'
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
-import { AlertTriangle, Loader2, WifiOff, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AlertTriangle, ChevronLeft, Loader2, WifiOff, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -21,7 +23,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-on-accent hover:opacity-90',
-  secondary: 'bg-surface-alt text-accent border border-line hover:border-accent',
+  secondary: 'bg-surface text-accent border border-outline hover:border-accent',
   ghost: 'text-accent hover:bg-surface-alt',
   danger: 'bg-danger text-white hover:opacity-90',
 }
@@ -75,7 +77,7 @@ export function Chip({ selected, className, ...rest }: ButtonHTMLAttributes<HTML
       type="button"
       aria-pressed={selected}
       className={cx(
-        'inline-flex min-h-9 items-center rounded-full border px-3.5 py-1 text-sm font-medium transition-colors',
+        'inline-flex min-h-11 items-center rounded-full border px-3.5 py-1 text-sm font-medium transition-colors',
         selected ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface text-fg hover:border-accent',
         className,
       )}
@@ -154,7 +156,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex w-full flex-wrap rounded-full border border-line bg-surface-alt p-1">
+    <div role="radiogroup" aria-label={label} className="flex w-full flex-wrap gap-1 rounded-2xl bg-surface-alt p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -163,8 +165,8 @@ export function Segmented<T extends string>({
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'min-h-9 flex-1 rounded-full px-3 text-[11px] font-medium transition-colors sm:text-xs',
-            o.value === value ? 'bg-seg text-fg shadow-sm' : 'text-muted hover:text-fg',
+            'min-h-11 flex-1 rounded-xl px-3 text-[15px] font-semibold transition-colors',
+            o.value === value ? 'bg-seg text-accent shadow-sm' : 'text-muted hover:text-fg',
           )}
         >
           {o.label}
@@ -185,10 +187,15 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
       <input
         id={id}
         type="checkbox"
+        role="switch"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-5 w-5 shrink-0 cursor-[inherit] rounded accent-accent"
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden
+        className="relative h-7 w-12 shrink-0 rounded-full bg-outline transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-6 after:w-6 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-accent peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
       />
     </label>
   )
@@ -216,23 +223,24 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" style={{ background: 'var(--c-overlay)' }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: 'var(--c-overlay)' }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={cx('animate-fade-up flex max-h-[92vh] w-full flex-col rounded-t-[22px] bg-surface shadow-xl outline-none sm:rounded-[22px]', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
+        className={cx('animate-fade-up flex max-h-[92vh] w-full flex-col rounded-t-[28px] bg-surface shadow-xl outline-none', wide ? 'max-w-3xl' : 'max-w-[480px]')}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <h2 id={titleId} className="font-serif text-xl font-semibold">
+        <div aria-hidden className="mx-auto mt-2.5 h-1.5 w-11 rounded-full bg-outline" />
+        <div className="flex items-center justify-between px-5 pb-1 pt-2">
+          <h2 id={titleId} className="text-xl font-bold">
             {title}
           </h2>
           <IconButton icon={X} label="Close" onClick={onClose} />
         </div>
-        <div className="scroll-thin overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        <div className="scroll-thin overflow-y-auto px-5 py-3">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 px-5 pb-5 pt-2">{footer}</div>}
       </div>
     </div>
   )
@@ -315,10 +323,39 @@ export function Select({ label, value, onChange, children, className }: { label:
  */
 export function ContextHeader({ left, center, right }: { left?: ReactNode; center?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-20 -mx-5 -mt-6 mb-6 flex h-16 items-center justify-between border-b border-line bg-bg px-2 md:static md:mx-0 md:mt-0 md:mb-4 md:h-auto md:border-0 md:bg-transparent md:px-0">
+    <div className="sticky top-0 z-20 -mx-4 -mt-4 mb-4 flex h-16 items-center justify-between border-b border-line bg-bg px-2">
       <div className="flex min-w-11 justify-start">{left}</div>
       <div className="flex min-w-0 items-center justify-center">{center}</div>
       <div className="flex min-w-11 justify-end">{right}</div>
     </div>
   )
 }
+
+/** Class names for the design's big rounded actions (52 px high). */
+export const BTN_PRIMARY = 'flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-accent px-5 text-base font-bold text-on-accent disabled:pointer-events-none disabled:opacity-50'
+export const BTN_OUTLINE = 'box-border flex min-h-[52px] items-center justify-center gap-2 rounded-full border-[1.5px] border-accent px-5 text-base font-bold text-accent disabled:pointer-events-none disabled:opacity-50'
+
+/**
+ * Header for inner screens: a back arrow, the title and a small line under it, and room for one
+ * action on the right (kept the same width as the arrow so the title stays centred).
+ */
+export function BackHeader({ to, label = 'Back', title, subtitle, right, titleLang }: { to: string; label?: string; title: string; subtitle?: string; right?: ReactNode; titleLang?: string }) {
+  const { onLinkClick } = useGoBack(to)
+  return (
+    <header className="sticky top-0 z-20 -mx-4 -mt-4 mb-2 flex items-center gap-2 bg-bg px-2 pb-2 pt-2.5">
+      <Link to={to} onClick={onLinkClick} aria-label={label} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-surface-alt">
+        <ChevronLeft size={22} strokeWidth={2.4} aria-hidden />
+      </Link>
+      <div className="min-w-0 flex-1 text-center leading-tight">
+        <h1 className="truncate text-[19px] font-bold" lang={titleLang}>
+          {title}
+        </h1>
+        {subtitle && <p className="text-[13px] text-muted">{subtitle}</p>}
+      </div>
+      <div className="flex w-11 shrink-0 justify-end">{right}</div>
+    </header>
+  )
+}
+
+/** White list card used for rows (radius 18, hairline border). */
+export const LIST_CARD = 'rounded-[18px] border border-line bg-surface'

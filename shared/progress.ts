@@ -2,6 +2,7 @@ import type { LastRead, ProgressState } from './types.ts';
 import type { KeyValueStore, PersistedStore } from './storage.ts';
 import { createPersistedStore } from './storage.ts';
 import { CHAPTER_VERSE_COUNTS, STORAGE_KEYS, isValidVerseRef } from './constants.ts';
+import { localDateKey } from './daily.ts';
 
 export const EMPTY_PROGRESS: ProgressState = { version: 1, completed: {}, last: null };
 
@@ -22,7 +23,41 @@ export function migrateProgress(raw: unknown, counts: readonly number[] = CHAPTE
   if (l && typeof l.chapter === 'number' && typeof l.verse === 'number' && isValidVerseRef(l.chapter, l.verse, counts)) {
     last = { chapter: l.chapter, verse: l.verse, at: typeof l.at === 'number' ? l.at : 0 };
   }
-  return { version: 1, completed, last };
+  const days = Array.isArray(r.days)
+    ? [...new Set(r.days.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort().slice(-MAX_READING_DAYS)
+    : [];
+  return days.length > 0 ? { version: 1, completed, last, days } : { version: 1, completed, last };
+}
+
+/** How many reading days are remembered (enough for any streak the Home screen can show). */
+export const MAX_READING_DAYS = 400;
+
+/** Record that the reader was active today (opened or finished a verse). Keeps the list sorted and bounded. */
+function withDay(state: ProgressState, now: number): ProgressState {
+  const key = localDateKey(new Date(now));
+  const days = state.days ?? [];
+  if (days[days.length - 1] === key) return state;
+  return { ...state, days: [...days.filter((d) => d !== key), key].sort().slice(-MAX_READING_DAYS) };
+}
+
+function previousDay(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return localDateKey(new Date(y, m - 1, d - 1));
+}
+
+/**
+ * Number of consecutive days (ending today, or yesterday if the reader has not opened a verse yet today)
+ * on which they read something. 0 when they have not read for two or more days.
+ */
+export function currentStreak(state: ProgressState, today: string = localDateKey()): number {
+  const days = new Set(state.days ?? []);
+  let cursor = days.has(today) ? today : previousDay(today);
+  let streak = 0;
+  while (days.has(cursor)) {
+    streak++;
+    cursor = previousDay(cursor);
+  }
+  return streak;
 }
 
 export function isRead(state: ProgressState, chapter: number, verse: number): boolean {
@@ -34,10 +69,12 @@ export function markRead(
   chapter: number,
   verse: number,
   counts: readonly number[] = CHAPTER_VERSE_COUNTS,
+  now: number = Date.now(),
 ): ProgressState {
-  if (!isValidVerseRef(chapter, verse, counts) || isRead(state, chapter, verse)) return state;
+  if (!isValidVerseRef(chapter, verse, counts)) return state;
+  if (isRead(state, chapter, verse)) return withDay(state, now);
   const list = [...(state.completed[String(chapter)] ?? []), verse].sort((a, b) => a - b);
-  return { ...state, completed: { ...state.completed, [String(chapter)]: list } };
+  return withDay({ ...state, completed: { ...state.completed, [String(chapter)]: list } }, now);
 }
 
 export function unmarkRead(state: ProgressState, chapter: number, verse: number): ProgressState {
@@ -57,8 +94,8 @@ export function setLastRead(
   counts: readonly number[] = CHAPTER_VERSE_COUNTS,
 ): ProgressState {
   if (!isValidVerseRef(chapter, verse, counts)) return state;
-  if (state.last && state.last.chapter === chapter && state.last.verse === verse) return state;
-  return { ...state, last: { chapter, verse, at: now } };
+  if (state.last && state.last.chapter === chapter && state.last.verse === verse) return withDay(state, now);
+  return withDay({ ...state, last: { chapter, verse, at: now } }, now);
 }
 
 export interface ChapterProgress {

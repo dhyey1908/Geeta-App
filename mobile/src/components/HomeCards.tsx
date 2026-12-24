@@ -1,3 +1,4 @@
+import { bindClosing } from '@shared/text.ts';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
@@ -15,7 +16,7 @@ import { truncate } from '@shared/text.ts';
 import { useDailyShloka, useGujarati, useVerse } from '../hooks/useContent.ts';
 import { useProgress, useSettings } from '../hooks/useStore.ts';
 import { useRootNav } from '../navigation/types.ts';
-import { SERIF, useTheme } from '../theme/ThemeContext.tsx';
+import { HeroTone, SERIF, useTheme } from '../theme/ThemeContext.tsx';
 import { BookmarkButton, ShareButton } from './common.tsx';
 import { BodyText, SanskritText } from './VerseParts.tsx';
 import { Button, Card, ErrorState, ProgressBar, Skeleton, Txt } from './ui.tsx';
@@ -74,7 +75,7 @@ function DailyBody({ daily }: { daily: DailyShloka }) {
       ) : (
         <View style={{ gap: 16 }}>
           <View style={{ paddingVertical: 4 }}>
-            <SanskritText>{verse.slok}</SanskritText>
+            <SanskritText color={colors.text}>{bindClosing(verse.slok)}</SanskritText>
           </View>
           <DailyAudio key={`${verse.chapter}.${verse.verse}`} chapter={verse.chapter} verse={verse.verse} />
           {translation ? (
@@ -97,18 +98,10 @@ function DailyBody({ daily }: { daily: DailyShloka }) {
 }
 
 export function DailyShlokaCard() {
-  const { colors } = useTheme();
   const daily = useDailyShloka();
   return (
-    <Card style={{ borderColor: colors.accent, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
-      {/* Faint Om watermark (daily shloka card only) */}
-      <Text
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        style={{ position: 'absolute', right: 6, top: -14, fontSize: 96, lineHeight: 120, color: colors.accent, opacity: 0.05 }}
-      >
-        ॐ
-      </Text>
+    <HeroTone>
+    <Card style={{ borderColor: 'transparent', borderRadius: 24, overflow: 'hidden', padding: 20 }}>
       {daily ? (
         <DailyBody key={daily.date} daily={daily} />
       ) : (
@@ -118,6 +111,7 @@ export function DailyShlokaCard() {
         </View>
       )}
     </Card>
+    </HeroTone>
   );
 }
 

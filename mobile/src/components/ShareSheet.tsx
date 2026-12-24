@@ -29,7 +29,7 @@ export default function ShareSheet({ verseRef, onClose }: { verseRef: VerseRef; 
   const { colors } = useTheme();
   const { settings } = useSettings();
   const { verse, loading, error, retry } = useVerse(verseRef.chapter, verseRef.verse);
-  const [template, setTemplate] = useState<CardTemplateId>('saffron');
+  const [template, setTemplate] = useState<CardTemplateId>('teal');
   const [format, setFormat] = useState<CardFormat>('portrait');
   const [language, setLanguage] = useState<TranslationLanguage>(settings.preferredLanguage);
   const [status, setStatus] = useState<string | null>(null);

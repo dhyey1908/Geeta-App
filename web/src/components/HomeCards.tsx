@@ -1,3 +1,4 @@
+import { bindClosing } from '@shared/text.ts'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Bookmark, CheckCircle2, Compass, Sparkles, StickyNote } from 'lucide-react'
@@ -62,7 +63,7 @@ function DailyBody({ daily }: { daily: DailyShloka }) {
       ) : (
         <div className="animate-fade-up flex flex-col gap-4">
           <p className="sanskrit py-2 text-center" lang="sa">
-            {verse.slok}
+            {bindClosing(verse.slok)}
           </p>
           <DailyAudio key={`${verse.chapter}.${verse.verse}`} chapter={verse.chapter} verse={verse.verse} />
           {translation && (

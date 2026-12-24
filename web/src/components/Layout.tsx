@@ -1,110 +1,67 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
-import { Bookmark, BookOpen, Compass, House, Search, Settings, WifiOff } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { WifiOff } from 'lucide-react'
 import { cx } from './ui.tsx'
+import { MiniPlayer } from './MiniPlayer.tsx'
+import { TabIcon, TABS } from './TabIcons.tsx'
 import { useOnline } from '../hooks/useStore.ts'
-import { SANSKRIT_LABELS as SA } from '@shared/sanskrit.ts'
 
-const NAV: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
-  { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/read', label: 'Read', icon: BookOpen },
-  { to: '/explore', label: 'Explore', icon: Compass },
-  { to: '/saved', label: 'Saved', icon: Bookmark },
-  { to: '/settings', label: 'Settings', icon: Settings },
-]
-
-function Brand() {
+/** Bottom tab bar: white, 12 px labels, the active icon sits in a 56 x 30 gold pill. */
+function TabBar() {
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-2" aria-label="Gita Saarthi home">
-      <img src="/icon-192.png" alt="" width={28} height={28} className="h-7 w-7 rounded-md" aria-hidden />
-      <span className="font-deva text-xl font-semibold text-fg">{SA.appName}</span>
-    </Link>
+    <nav aria-label="Main" className="grid grid-cols-4 border-t border-line bg-surface px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
+      {TABS.map(({ to, label, end }) => (
+        <NavLink key={to} to={to} end={end} className={({ isActive }) => cx('flex min-h-11 flex-col items-center gap-0.5 text-xs', isActive ? 'font-bold text-accent' : 'font-medium text-muted')}>
+          {({ isActive }) => (
+            <>
+              <span className={cx('flex h-[30px] items-center justify-center rounded-full', isActive ? 'w-14 bg-gold-pill text-accent' : 'w-14')}>
+                <TabIcon name={label} />
+              </span>
+              {label}
+            </>
+          )}
+        </NavLink>
+      ))}
+    </nav>
   )
 }
 
 export default function Layout() {
   const online = useOnline()
   const { pathname } = useLocation()
-  // Chapter and verse screens use their own contextual header on phones (see ContextHeader).
-  // On phones the tab roots show their title in the app bar (design) instead of the brand mark.
-  const tabTitle = NAV.find((n) => !n.end && (pathname === n.to || (n.to === '/saved' && pathname.startsWith('/saved/'))))?.label
-  const contextual =/^\/(chapter|verse)\//.test(pathname)
+  // The verse screen and the full player have their own dock; the welcome screen shows nothing else.
+  const focused = /^\/(verse|player|welcome)(\/|$)/.test(pathname)
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [pathname])
 
   return (
-    <div className={cx('min-h-screen md:pb-0', contextual ? 'pb-8' : 'pb-24')}>
+    <div className="mx-auto min-h-screen w-full max-w-[480px] bg-bg md:border-x md:border-line">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-on-accent">
         Skip to content
       </a>
-      <header className={cx('sticky top-0 z-30 border-b border-line bg-bg', contextual && 'max-md:hidden')}>
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-5">
-          {tabTitle ? (
-            <>
-              <span aria-hidden className="font-serif text-xl font-semibold text-fg md:hidden">{tabTitle}</span>
-              <div className="max-md:hidden">
-                <Brand />
-              </div>
-            </>
-          ) : (
-            <Brand />
-          )}
-          <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-            {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cx(
-                    'flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors',
-                    isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:text-fg',
-                  )
-                }
-              >
-                <Icon size={18} aria-hidden />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-          <Link to="/search" aria-label="Search" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-alt">
-            <Search size={22} strokeWidth={1.75} aria-hidden />
-          </Link>
-        </div>
-      </header>
       {!online && (
-        <div role="status" className="flex items-center justify-center gap-2 bg-surface-alt px-4 py-1.5 text-xs font-semibold text-accent">
-          <WifiOff size={14} aria-hidden /> You are offline. Downloaded and previously read verses are still available.
+        <div role="status" className="mx-4 mt-3 flex items-center gap-2 rounded-[14px] bg-ink px-3.5 py-2.5 text-sm text-on-ink">
+          <WifiOff size={16} aria-hidden /> You are offline. Saved verses still work.
         </div>
       )}
 
-      <main id="main" className="mx-auto max-w-5xl px-5 pb-6 pt-6 sm:pt-8">
+      <main id="main" className={cx('px-4 pt-4', focused ? 'pb-6' : 'pb-40')}>
         <Outlet />
       </main>
 
-      <nav aria-label="Primary" className={cx('pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface md:hidden', contextual && 'hidden')}>
-        <ul className="mx-auto grid max-w-lg grid-cols-5 px-2 py-1">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
-            <li key={to}>
-              <NavLink
-                to={to}
-                end={end}
-                className={({ isActive }) => cx('flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium', isActive ? 'text-accent' : 'text-muted')}
-              >
-                {({ isActive }) => (
-                  <>
-                    <Icon size={22} strokeWidth={1.75} fill={isActive ? 'currentColor' : 'none'} aria-hidden />
-                    {label}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* The mini player sits right above the tab bar and follows the reader between pages. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto flex w-full max-w-[480px] flex-col">
+        <div className="pointer-events-auto">
+          <MiniPlayer />
+        </div>
+        {!focused && (
+          <div className="pointer-events-auto">
+            <TabBar />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Languages, Play, RefreshCw, Sparkles, Square, Volume2 } from 'lucide-react'
 import type { AuthorKey, TranslationLanguage, Verse } from '@shared/types.ts'
-import { RECITATION_FALLBACK_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, speechText } from '@shared/audio.ts'
+import { RECITATION_FAILED_MESSAGE, RECITATION_FALLBACK_NOTE, RECITATION_NOT_SAVED_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, speechText } from '@shared/audio.ts'
 import type { RecitationFallback, SpeechSource, SpeechSpeed } from '@shared/audio.ts'
 import { LANG_LABEL, LANG_NATIVE_LABEL } from '@shared/authors.ts'
 import type { ContentEntry } from '@shared/verseContent.ts'
@@ -16,6 +16,8 @@ import { audioUrlFor, consumeAutoplay, neighbourVerse, requestAutoplay } from '@
 import type { VerseRef } from '@shared/player.ts'
 import { Button, Card, Segmented, Skeleton, cx } from './ui.tsx'
 import { verseRefLabel } from '@shared/sanskrit.ts'
+import { bindClosing } from '@shared/text.ts'
+import { useOnline } from '../hooks/useStore.ts'
 
 const LANG_CLASS: Record<string, string> = { hi: 'lang-hi', sa: 'lang-sa', gu: 'lang-gu', en: '' }
 
@@ -24,10 +26,10 @@ export function SlokaCard({ verse, showTransliteration }: { verse: Verse; showTr
     <Card className="animate-fade-up flex flex-col gap-4 border-l-4 border-l-accent shadow-sm">
       <span className="font-deva text-xs font-medium text-accent">{verseRefLabel(verse.chapter, verse.verse)}</span>
       <p className="sanskrit py-2 text-center" lang="sa">
-        {verse.slok}
+        {bindClosing(verse.slok)}
       </p>
       {showTransliteration && verse.transliteration && (
-        <p className="whitespace-pre-line border-t border-line pt-4 text-center text-xs italic leading-[18px] text-muted">{verse.transliteration}</p>
+        <p className="whitespace-pre-line border-t border-line pt-4 text-center text-xs italic leading-[18px] text-muted">{bindClosing(verse.transliteration)}</p>
       )}
     </Card>
   )
@@ -94,6 +96,7 @@ export function GujaratiCard({ state, onRetry }: { state: GujaratiState; onRetry
  */
 export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; gujarati: GujaratiState; onNavigate?: (ref: VerseRef) => void }) {
   const { state, play, stop, supported } = useSpeech()
+  const online = useOnline()
   const player = useAudioPlayer(verse.chapter, verse.verse, onNavigate)
   const [source, setSource] = useState<SpeechSource>('sa')
   const [speed, setSpeed] = useState<SpeechSpeed>('normal')
@@ -147,7 +150,11 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
   }
 
   const note = [speaking && fallback ? RECITATION_FALLBACK_NOTE[fallback] : '', speaking ? state.note : ''].filter(Boolean).join(' ')
-  const error = recording ? null : state.status === 'error' ? state.message : null
+  const speechError = state.status === 'error' ? state.message : null
+  const error = recording ? null : speechError
+  // The recording failed and nothing else is reading the verse: say so, and let the user try again.
+  const recordingFailed = recording && fallback !== null && !speaking && player.status !== 'playing' && player.status !== 'loading'
+  const notSaved = recording && !online && !player.offlineCopy && !recordingFailed
 
   return (
     <Card className="flex flex-col gap-3">
@@ -161,7 +168,7 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
             disabled={!text}
             aria-label={speaking ? 'Stop playing' : `Read the ${SPEECH_SOURCE_LABEL[active]} text aloud`}
             onClick={() => (speaking ? stop() : void play(text, active, speed))}
-            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-accent px-4 text-xs font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-accent px-4 text-xs font-medium text-on-accent transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {speaking ? <Square size={16} aria-hidden /> : <Play size={16} aria-hidden />}
             {speaking ? 'Stop' : 'Play'}
@@ -182,10 +189,20 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
                 onPrev={onNavigate && prev ? () => step(prev) : undefined}
                 onNext={onNavigate && next ? () => step(next) : undefined}
               />
+              {notSaved && <p className="text-xs text-muted">{RECITATION_NOT_SAVED_NOTE}</p>}
+              {recordingFailed && fallback && (
+                <div role="alert" className="flex flex-col gap-2 rounded-lg bg-surface-alt px-3 py-3">
+                  <p className="text-sm text-danger">{RECITATION_FAILED_MESSAGE[fallback]}</p>
+                  {speechError && <p className="text-xs text-muted">{speechError}</p>}
+                  <button type="button" onClick={() => void startRecording()} className="inline-flex min-h-11 items-center justify-center gap-1 self-start rounded-full bg-accent px-4 text-sm font-medium text-on-accent">
+                    <RefreshCw size={16} aria-hidden /> Try again
+                  </button>
+                </div>
+              )}
               {speaking && (
                 <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-alt px-3 py-2">
                   <p className="text-xs text-muted">{note || 'Reading aloud with your device’s voice.'}</p>
-                  <button type="button" onClick={stop} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-xs font-medium text-on-accent">
+                  <button type="button" onClick={stop} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-xs font-medium text-on-accent">
                     <Square size={14} aria-hidden /> Stop
                   </button>
                 </div>
@@ -234,6 +251,7 @@ export function TranslationsSection({
             key={lang}
             label={lang === 'hi' ? 'Hindi' : 'English'}
             lang={lang}
+            badge={entry?.range ? `Verses ${entry.range}` : undefined}
             text={entry?.text ?? (lang === 'hi' ? 'अनुवाद उपलब्ध नहीं है।' : 'Translation not available.')}
           />
         )
@@ -252,7 +270,7 @@ function ExpandableText({ text, lang, limit = 700 }: { text: string; lang: strin
         {shown}
       </p>
       {long && (
-        <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 min-h-9 text-xs font-medium text-accent">
+        <button type="button" onClick={() => setOpen((o) => !o)} className="mt-1 min-h-11 text-xs font-medium text-accent">
           {open ? 'Show less' : 'Read more'}
         </button>
       )}
@@ -266,7 +284,7 @@ export function entryLabel(entry: ContentEntry): string {
   return `${lang} commentary`
 }
 
-export function CommentarySection({ verse, defaultAuthor }: { verse: Verse; defaultAuthor: AuthorKey }) {
+export function CommentarySection({ verse, defaultAuthor, bare }: { verse: Verse; defaultAuthor: AuthorKey; bare?: boolean }) {
   const groups = getCommentaryGroups(verse)
   const [openKeys, setOpenKeys] = useState<Set<AuthorKey>>(() => {
     const preferred = groups.find((g) => g.authorKey === defaultAuthor) ?? groups[0]
@@ -275,10 +293,12 @@ export function CommentarySection({ verse, defaultAuthor }: { verse: Verse; defa
 
   if (groups.length === 0) {
     return (
-      <section aria-labelledby="commentary-heading">
-        <h2 id="commentary-heading" className="mb-2 font-serif text-xl font-semibold">
-          Commentary
-        </h2>
+      <section aria-labelledby={bare ? undefined : 'commentary-heading'}>
+        {!bare && (
+          <h2 id="commentary-heading" className="mb-2 font-serif text-xl font-semibold">
+            Commentary
+          </h2>
+        )}
         <Card className="text-sm text-muted">No commentary is available for this verse.</Card>
       </section>
     )
@@ -292,17 +312,33 @@ export function CommentarySection({ verse, defaultAuthor }: { verse: Verse; defa
       return next
     })
 
+  if (bare) {
+    // The screen already has a "Commentary" row, so the text follows it directly with no second heading.
+    const entries = groups.flatMap((g) => g.entries)
+    const languages = [...new Set(entries.map((e) => e.lang))]
+    return (
+      <section className="space-y-3 rounded-[18px] border border-line bg-surface px-4 py-4">
+        {languages.length === 1 && languages[0] !== 'en' && <p className="text-xs text-muted">Available in {LANG_LABEL[languages[0]]} only</p>}
+        {entries.map((entry) => (
+          <ExpandableText key={entry.id} text={entry.text} lang={entry.lang} />
+        ))}
+      </section>
+    )
+  }
+
   return (
-    <section aria-labelledby="commentary-heading" className="space-y-2">
-      <div>
-        <h2 id="commentary-heading" className="font-serif text-xl font-semibold">
-          Commentary
-        </h2>
-        <p className="mt-1 flex items-start gap-1.5 text-xs text-muted">
-          <Sparkles size={14} className="mt-0.5 shrink-0" aria-hidden />
-          Explains the verse in more depth, separate from the translation above.
-        </p>
-      </div>
+    <section aria-labelledby={bare ? undefined : 'commentary-heading'} className="space-y-2">
+      {!bare && (
+        <div>
+          <h2 id="commentary-heading" className="font-serif text-xl font-semibold">
+            Commentary
+          </h2>
+          <p className="mt-1 flex items-start gap-1.5 text-xs text-muted">
+            <Sparkles size={14} className="mt-0.5 shrink-0" aria-hidden />
+            Explains the verse in more depth, separate from the translation above.
+          </p>
+        </div>
+      )}
       <div className="space-y-2">
         {groups.map((group) => {
           const open = openKeys.has(group.authorKey)
@@ -318,13 +354,7 @@ export function CommentarySection({ verse, defaultAuthor }: { verse: Verse; defa
               >
                 <span className="min-w-0">
                   <span className="block text-base font-semibold">{group.languages.map((l) => LANG_LABEL[l]).join(' · ')} commentary</span>
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    {group.languages.map((l) => (
-                      <span key={l} className="rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-muted">
-                        {LANG_NATIVE_LABEL[l]}
-                      </span>
-                    ))}
-                  </span>
+                  {group.languages.length === 1 && group.languages[0] !== 'en' && <span className="mt-1 block text-xs text-muted">Available in {LANG_LABEL[group.languages[0]]} only</span>}
                 </span>
                 <ChevronDown size={20} strokeWidth={1.75} className={cx('shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
               </button>

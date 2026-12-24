@@ -69,3 +69,6 @@ export function isValidVerseRef(
     verse <= counts[chapter - 1]
   );
 }
+
+/** About how much the whole hosted chanting library takes on a device (700 recordings), for the "Download all audio" label. */
+export const AUDIO_LIBRARY_APPROX_BYTES = 99_000_000;

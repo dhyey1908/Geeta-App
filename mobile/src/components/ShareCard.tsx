@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CARD_SIZES, CARD_TEMPLATES, fitFontSize, limitCardTranslation } from '@shared/share.ts';
@@ -56,14 +56,14 @@ export const ShareCard = forwardRef<View, Props>(function ShareCard({ content, t
         width: W - margin * 2,
         height: H - margin * 2,
         borderRadius: 36 * K,
-        borderWidth: (template.id === 'minimal' ? 2 : 6) * K,
+        borderWidth: 6 * K,
         borderColor: template.border,
         backgroundColor: template.panel,
         padding: pad,
       }}
     >
       <View style={{ height: headerH, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: template.accent, fontSize: (portrait ? 64 : 48) * K, fontWeight: '700', lineHeight: (portrait ? 70 : 54) * K }}>ॐ</Text>
+        <Image source={require('../../assets/logo-small.png')} style={{ width: (portrait ? 72 : 54) * K, height: (portrait ? 72 : 54) * K, borderRadius: (portrait ? 18 : 14) * K, marginBottom: 6 * K }} />
         <Text style={{ color: template.accent, fontSize: (portrait ? 34 : 28) * K, fontWeight: '600', fontFamily: latinFont }}>{content.reference.toUpperCase()}</Text>
       </View>
       {divider}

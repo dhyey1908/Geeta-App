@@ -7,7 +7,6 @@ export type TabParamList = {
   Read: undefined;
   Explore: undefined;
   Saved: { tab?: 'bookmarks' | 'notes' } | undefined;
-  Settings: undefined;
 };
 
 export type RootStackParamList = {
@@ -16,6 +15,7 @@ export type RootStackParamList = {
   Verse: { chapter: number; verse: number };
   Topic: { topicId: string };
   Search: undefined;
+  Settings: undefined;
   Offline: undefined;
 };
 

@@ -3,10 +3,11 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
 import { ChevronDown, Play, RefreshCw, Sparkles, Square, Volume2 } from 'lucide-react-native';
 import type { AuthorKey, TranslationLanguage, Verse } from '@shared/types.ts';
-import { RECITATION_FALLBACK_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, speechText } from '@shared/audio.ts';
+import { RECITATION_FAILED_MESSAGE, RECITATION_FALLBACK_NOTE, RECITATION_NOT_SAVED_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, speechText } from '@shared/audio.ts';
 import type { RecitationFallback, SpeechSource, SpeechSpeed } from '@shared/audio.ts';
 import { LANG_LABEL, LANG_NATIVE_LABEL } from '@shared/authors.ts';
 import { verseRefLabel } from '@shared/sanskrit.ts';
+import { bindClosing } from '@shared/text.ts';
 import type { ContentEntry } from '@shared/verseContent.ts';
 import { getCommentaryGroups, primaryTranslation } from '@shared/verseContent.ts';
 import { MACHINE_TRANSLATION_LABEL } from '@shared/gujarati.ts';
@@ -57,11 +58,11 @@ export function SlokaCard({ verse, showTransliteration }: { verse: Verse; showTr
         {verseRefLabel(verse.chapter, verse.verse)}
       </Txt>
       <View style={{ paddingVertical: 4 }}>
-        <SanskritText>{verse.slok}</SanskritText>
+        <SanskritText>{bindClosing(verse.slok)}</SanskritText>
       </View>
       {showTransliteration && verse.transliteration ? (
         <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16 }}>
-          <Text style={{ color: colors.textSecondary, fontStyle: 'italic', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{verse.transliteration}</Text>
+          <Text style={{ color: colors.textSecondary, fontStyle: 'italic', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{bindClosing(verse.transliteration)}</Text>
         </View>
       ) : null}
     </Card>
@@ -178,7 +179,11 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
   };
 
   const note = [speaking && fallback ? RECITATION_FALLBACK_NOTE[fallback] : '', speaking ? state.note : ''].filter(Boolean).join(' ');
-  const error = recording ? null : state.status === 'error' ? state.message : null;
+  const speechError = state.status === 'error' ? state.message : null;
+  const error = recording ? null : speechError;
+  // The recording failed and nothing else is reading the verse: say so, and let the user try again.
+  const recordingFailed = recording && fallback !== null && !speaking && player.status !== 'playing' && player.status !== 'loading';
+  const notSaved = recording && !online && !player.offlineCopy && !recordingFailed;
 
   return (
     <Card style={{ gap: 12 }}>
@@ -197,7 +202,7 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
             disabled={!text}
             onPress={() => (speaking ? stop() : void play(text, active, speed))}
             style={({ pressed }) => ({
-              minHeight: 36,
+              minHeight: 44,
               borderRadius: 18,
               paddingHorizontal: 16,
               flexDirection: 'row',
@@ -227,12 +232,30 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
             onPrev={onNavigate && prev ? () => step(prev) : undefined}
             onNext={onNavigate && next ? () => step(next) : undefined}
           />
+          {notSaved ? <Txt variant="tiny">{RECITATION_NOT_SAVED_NOTE}</Txt> : null}
+          {recordingFailed && fallback ? (
+            <View accessibilityRole="alert" style={{ gap: 8, borderRadius: 10, backgroundColor: colors.surfaceAlt, padding: 12 }}>
+              <Txt variant="small" style={{ color: colors.danger }}>
+                {RECITATION_FAILED_MESSAGE[fallback]}
+              </Txt>
+              {speechError ? <Txt variant="tiny">{speechError}</Txt> : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Try playing the recording again"
+                onPress={() => void startRecording()}
+                style={{ minHeight: 44, alignSelf: 'flex-start', borderRadius: 22, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accent }}
+              >
+                <RefreshCw size={16} color={colors.onAccent} />
+                <Text style={{ color: colors.onAccent, fontSize: 14, fontWeight: '500' }}>Try again</Text>
+              </Pressable>
+            </View>
+          ) : null}
           {speaking ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderRadius: 10, backgroundColor: colors.surfaceAlt, padding: 10 }}>
               <Txt variant="tiny" style={{ flex: 1 }}>
                 {note || 'Reading aloud with your device’s voice.'}
               </Txt>
-              <Pressable accessibilityRole="button" accessibilityLabel="Stop reading aloud" onPress={stop} style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accent }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Stop reading aloud" onPress={stop} style={{ minHeight: 44, borderRadius: 18, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.accent }}>
                 <Square size={14} color={colors.onAccent} fill={colors.onAccent} />
                 <Text style={{ color: colors.onAccent, fontSize: 12, fontWeight: '500' }}>Stop</Text>
               </Pressable>
@@ -285,6 +308,7 @@ export function TranslationsSection({
             key={lang}
             label={lang === 'hi' ? 'Hindi' : 'English'}
             lang={lang}
+            sublabel={entry?.range ? `Verses ${entry.range}` : undefined}
             text={entry?.text ?? (lang === 'hi' ? 'अनुवाद उपलब्ध नहीं है।' : 'Translation not available.')}
           />
         );
@@ -302,7 +326,7 @@ function ExpandableText({ text, lang, limit = 700 }: { text: string; lang?: 'hi'
     <View>
       <BodyText muted lang={lang}>{shown}</BodyText>
       {long && (
-        <Pressable accessibilityRole="button" onPress={() => setOpen((o) => !o)} style={{ minHeight: 36, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" onPress={() => setOpen((o) => !o)} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={{ color: colors.accent, fontWeight: '500', fontSize: 12 }}>{open ? 'Show less' : 'Read more'}</Text>
         </Pressable>
       )}
@@ -373,11 +397,7 @@ export function CommentarySection({ verse, defaultAuthor }: { verse: Verse; defa
                 <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
                   {group.languages.map((l) => LANG_LABEL[l]).join(' · ')} commentary
                 </Txt>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-                  {group.languages.map((l) => (
-                    <Pill key={l}>{LANG_NATIVE_LABEL[l]}</Pill>
-                  ))}
-                </View>
+                {group.languages.length === 1 && group.languages[0] !== 'en' ? <Txt variant="tiny">{`Available in ${LANG_LABEL[group.languages[0]]} only`}</Txt> : null}
               </View>
               <ChevronDown size={20} strokeWidth={1.75} color={colors.textSecondary} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
             </Pressable>

@@ -14,7 +14,7 @@
     "android": {
       "package": "com.bhagavadgita.app",
       "adaptiveIcon": {
-        "backgroundColor": "#4B0309",
+        "backgroundColor": "#FDF0D4",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -34,7 +34,15 @@
       [
         "expo-notifications",
         {
-          "color": "#003E2E"
+          "color": "#0B5C62"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0E2B34",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200
         }
       ],
       "expo-audio",

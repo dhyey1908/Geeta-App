@@ -78,6 +78,18 @@ export const SOURCE_FIELDS: Partial<Record<AuthorKey, readonly ApiField[]>> = {
 };
 export const SOURCE_AUTHOR_KEYS = Object.keys(SOURCE_FIELDS) as AuthorKey[];
 
+/**
+ * Used only when the main translator skipped a verse ("... did not comment on this sloka"): the first of
+ * these with real text is shown instead, so a verse never opens with an empty meaning. Translations only.
+ */
+export const FALLBACK_TRANSLATION_FIELDS: Partial<Record<AuthorKey, readonly ApiField[]>> = {
+  tej: ['ht'],
+  purohit: ['et'],
+  gambir: ['et'],
+  adi: ['et'],
+  prabhu: ['et'],
+};
+
 export const LANG_LABEL: Record<ContentLang, string> = {
   hi: 'Hindi',
   en: 'English',

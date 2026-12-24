@@ -81,6 +81,8 @@ export interface ProgressState {
   /** Chapter number (string key) -> sorted unique list of verses marked as read. */
   completed: Record<string, number[]>;
   last: LastRead | null;
+  /** Local dates (YYYY-MM-DD, ascending) on which the reader opened or finished a verse; drives the streak. */
+  days?: string[];
 }
 
 export type ThemeName = 'light' | 'dark' | 'sepia';

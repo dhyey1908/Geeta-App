@@ -68,11 +68,11 @@ export function ChapterAudioDownload({ chapter, onChanged }: { chapter: number; 
           {a.running ? `Saving audio… ${a.done}/${a.total}` : complete ? 'Chapter audio saved offline' : a.saved > 0 ? `${a.saved} of ${a.total} recordings saved offline` : 'Save this chapter’s audio for offline listening'}
         </Txt>
         {a.running ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel audio download" onPress={a.cancel} style={{ minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel audio download" onPress={a.cancel} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
             <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '500' }}>Cancel</Text>
           </Pressable>
         ) : complete ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Remove saved audio of chapter ${chapter}`} onPress={() => void a.remove()} style={{ minHeight: 36, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Remove saved audio of chapter ${chapter}`} onPress={() => void a.remove()} style={{ minHeight: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Trash2 size={14} color={colors.textSecondary} />
             <Text style={{ color: colors.textSecondary, fontSize: 12, fontWeight: '500' }}>Remove</Text>
           </Pressable>
@@ -81,7 +81,7 @@ export function ChapterAudioDownload({ chapter, onChanged }: { chapter: number; 
             accessibilityRole="button"
             accessibilityLabel={`Save the audio of chapter ${chapter} for offline use`}
             onPress={() => void a.download()}
-            style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surfaceAlt, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.surfaceAlt, flexDirection: 'row', alignItems: 'center', gap: 4 }}
           >
             <Download size={14} color={colors.accent} />
             <Text style={{ color: colors.accent, fontSize: 12, fontWeight: '500' }}>{a.saved > 0 ? 'Finish' : 'Save'}</Text>
@@ -152,7 +152,7 @@ export function AudioControls({ player, chapter, onPlay, onPrev, onNext, hideAut
             accessibilityLabel={`Speed ${rateLabel(r)}`}
             accessibilityState={{ checked: r === rate }}
             onPress={() => player.setRate(r)}
-            style={{ flex: 1, minHeight: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: r === rate ? colors.segActive : 'transparent' }}
+            style={{ flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: r === rate ? colors.segActive : 'transparent' }}
           >
             <Text style={{ fontSize: 12, fontWeight: '500', color: r === rate ? colors.text : colors.textSecondary }}>{rateLabel(r)}</Text>
           </Pressable>
