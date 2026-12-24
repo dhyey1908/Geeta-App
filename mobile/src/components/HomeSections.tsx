@@ -1,6 +1,6 @@
 import { Image, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, Flame, Play, Search, SlidersHorizontal } from 'lucide-react-native';
+import { ChevronRight, Flame, Play, Search, Share2, SlidersHorizontal } from 'lucide-react-native';
 import { bindClosing, shlokaLines, truncate } from '@shared/text.ts';
 import { continueTarget, currentStreak, overallProgress } from '@shared/progress.ts';
 import { primaryTranslation } from '@shared/verseContent.ts';
@@ -8,6 +8,7 @@ import { SANSKRIT_LABELS as SA, adhyayaLabel, devanagariNumber, verseRefLabel } 
 import { useChapters, useDailyShloka, useGujarati, useVerse } from '../hooks/useContent.ts';
 import { useProgress, useSettings } from '../hooks/useStore.ts';
 import { audioController } from '../lib/audioController.ts';
+import { useApp } from '../context/AppContext.tsx';
 import { useRootNav } from '../navigation/types.ts';
 import { Text } from '../theme/Text.tsx';
 import { FONT } from '../theme/fonts.ts';
@@ -24,11 +25,6 @@ const FEELINGS = [
   { label: 'Low', topic: 'self-confidence' },
 ] as const;
 
-function greeting(now: Date = new Date()): string {
-  const h = now.getHours();
-  return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Good night';
-}
-
 function RoundAction({ icon: Icon, label, onPress }: { icon: typeof Search; label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -38,7 +34,7 @@ function RoundAction({ icon: Icon, label, onPress }: { icon: typeof Search; labe
   );
 }
 
-/** Logo, greeting, reading streak, search and settings. Replaces the native header on Home. */
+/** Logo, app name, reading streak, search and settings. Replaces the native header on Home. */
 export function HomeHeader() {
   const { colors } = useTheme();
   const nav = useRootNav();
@@ -47,21 +43,21 @@ export function HomeHeader() {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: insets.top + 8, paddingBottom: 6, paddingHorizontal: 16, backgroundColor: colors.bg }}>
-      <Image source={require('../../assets/logo-small.png')} style={{ width: 72, height: 72, borderRadius: 18 }} accessibilityLabel="Gita Saarthi logo" accessibilityIgnoresInvertColors />
+      <Image source={require('../../assets/logo-small.png')} style={{ width: 44, height: 44, borderRadius: 12 }} accessibilityLabel="Gita Saarthi logo" accessibilityIgnoresInvertColors />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>{greeting()}</Text>
-        <Text accessibilityRole="header" numberOfLines={1} style={{ color: colors.text, fontFamily: FONT.sanskrit, fontSize: 20, lineHeight: 30, fontWeight: '700' }}>
+        {/* The whole name always fits on its own line; the streak sits below it instead of squeezing it. */}
+        <Text accessibilityRole="header" style={{ color: colors.text, fontFamily: FONT.sanskrit, fontSize: 20, lineHeight: 32, fontWeight: '700' }}>
           {SA.appName}
         </Text>
+        {streak > 0 ? (
+          <View accessibilityLabel={`${streak} day reading streak`} style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.accentSoft }}>
+            <Flame size={13} color={colors.progress} fill={colors.progress} strokeWidth={0} />
+            <Text style={{ color: colors.streak, fontSize: 12, fontWeight: '700' }}>
+              {streak} {streak === 1 ? 'day' : 'days'} streak
+            </Text>
+          </View>
+        ) : null}
       </View>
-      {streak > 0 ? (
-        <View accessibilityLabel={`${streak} day reading streak`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.accentSoft }}>
-          <Flame size={16} color={colors.progress} fill={colors.progress} strokeWidth={0} />
-          <Text style={{ color: colors.streak, fontSize: 14, fontWeight: '700' }}>
-            {streak} {streak === 1 ? 'day' : 'days'}
-          </Text>
-        </View>
-      ) : null}
       <RoundAction icon={Search} label="Search" onPress={() => nav.navigate('Search')} />
       <RoundAction icon={SlidersHorizontal} label="Settings" onPress={() => nav.navigate('Settings')} />
     </View>
@@ -90,7 +86,25 @@ function Pill({ children, onPress, filled, label }: { children: string; onPress:
       })}
     >
       {filled ? <Play size={16} color={colors.onAccent} fill={colors.onAccent} strokeWidth={0} /> : null}
-      <Text style={{ color: filled ? colors.onAccent : colors.text, fontSize: 16, fontWeight: filled ? '700' : '600' }}>{children}</Text>
+      <Text numberOfLines={1} style={{ color: filled ? colors.onAccent : colors.text, fontSize: 16, lineHeight: 22, fontWeight: filled ? '700' : '600', includeFontPadding: false }}>
+        {children}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Round share button next to Listen and Read meaning (a component of its own so it takes the hero card's colours). */
+function ShareCircle({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Share today's shloka"
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.accent, opacity: pressed ? 0.85 : 1 })}
+    >
+      <Share2 size={18} strokeWidth={2} color={colors.accent} />
     </Pressable>
   );
 }
@@ -98,6 +112,7 @@ function Pill({ children, onPress, filled, label }: { children: string; onPress:
 /** Today's shloka on the teal hero card: the verse, a short meaning, Listen and Read meaning. */
 export function HomeHero() {
   const nav = useRootNav();
+  const { openShare } = useApp();
   const daily = useDailyShloka();
   const { settings } = useSettings();
   const { verse } = useVerse(daily?.chapter ?? 1, daily?.verse ?? 1);
@@ -121,7 +136,12 @@ export function HomeHero() {
       <HeroCard>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <HeroLabel>TODAY'S SHLOKA</HeroLabel>
-          {daily ? <HeroLabel deva>{`${adhyayaLabel(daily.chapter)} · ${devanagariNumber(daily.verse)}`}</HeroLabel> : null}
+          {daily ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <HeroLabel deva>{`${adhyayaLabel(daily.chapter)} · ${devanagariNumber(daily.verse)}`}</HeroLabel>
+              <ShareCircle onPress={() => openShare({ chapter: daily.chapter, verse: daily.verse })} />
+            </View>
+          ) : null}
         </View>
         {!ready ? (
           <View style={{ gap: 10, alignItems: 'center', paddingVertical: 4 }} accessibilityLabel="Loading today's shloka">

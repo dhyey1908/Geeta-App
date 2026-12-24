@@ -98,7 +98,7 @@ export function ChapterListen({ chapter, total, current, onCurrent }: Props) {
       />
       {failed ? (
         <Txt variant="small" style={{ color: colors.danger }} accessibilityRole="alert">
-          This recording could not be played. Connect to the internet, or save this chapter’s audio above to listen offline.
+          This recording could not be played. Check your internet connection and try again.
         </Txt>
       ) : null}
       {current !== 1 ? (

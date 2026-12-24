@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import type { PersistedStore } from '@shared/storage.ts';
 import { toggleBookmark, addBookmark, removeBookmark, isBookmarked as isBookmarkedFn } from '@shared/bookmarks.ts';
@@ -6,6 +6,7 @@ import { addNote, deleteNote, updateNote } from '@shared/notes.ts';
 import { markRead, setLastRead, unmarkRead, isRead as isReadFn } from '@shared/progress.ts';
 import { patchSettings } from '@shared/settings.ts';
 import type { AppSettings, Note } from '@shared/types.ts';
+import { GUJARATI_MEANING } from '../lib/features.ts';
 import { bookmarksStore, downloads, notesStore, progressStore, searchIndex, settingsStore } from '../services/index.ts';
 
 export function useStore<T>(store: PersistedStore<T>): T {
@@ -13,7 +14,18 @@ export function useStore<T>(store: PersistedStore<T>): T {
 }
 
 export function useSettings() {
-  const settings = useStore(settingsStore);
+  const stored = useStore(settingsStore);
+  // Gujarati meaning and the transliteration switch are not offered for now: whatever was saved earlier is
+  // kept on disk but ignored, so the screens never show them.
+  const settings = useMemo<AppSettings>(
+    () => ({
+      ...stored,
+      preferredLanguage: !GUJARATI_MEANING && stored.preferredLanguage === 'gu' ? 'hi' : stored.preferredLanguage,
+      visibleTranslations: { ...stored.visibleTranslations, gu: GUJARATI_MEANING ? stored.visibleTranslations.gu : false },
+      showTransliteration: true,
+    }),
+    [stored],
+  );
   const update = useCallback((patch: Partial<AppSettings>) => settingsStore.set((s) => patchSettings(s, patch)), []);
   const reset = useCallback(() => settingsStore.reset(), []);
   return { settings, update, reset };

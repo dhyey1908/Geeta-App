@@ -165,7 +165,8 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
   const [fallback, setFallback] = useState<RecitationFallback | null>(null);
 
   const guText = gujarati.status === 'ready' ? gujarati.text : null;
-  const sources = availableSpeechSources(verse, guText !== null);
+  // Only the Sanskrit chanting is offered; reading the Hindi or English meaning aloud is not (for now).
+  const sources: SpeechSource[] = availableSpeechSources(verse, guText !== null).filter((s) => s === 'sa');
   const active: SpeechSource = sources.includes(source) ? source : 'sa';
   const text = speechText(verse, active, guText);
   const recording = active === 'sa' && audioUrlFor(verse.chapter, verse.verse, AUDIO_SOURCE) !== null;
@@ -249,12 +250,14 @@ export function ListenCard({ verse, gujarati, onNavigate }: { verse: Verse; guja
           </Pressable>
         ) : null}
       </View>
-      <Segmented<SpeechSource>
-        label="Listen in"
-        value={active}
-        onChange={changeSource}
-        options={sources.map((s) => ({ value: s, label: SPEECH_SOURCE_LABEL[s] }))}
-      />
+      {sources.length > 1 ? (
+        <Segmented<SpeechSource>
+          label="Listen in"
+          value={active}
+          onChange={changeSource}
+          options={sources.map((s) => ({ value: s, label: SPEECH_SOURCE_LABEL[s] }))}
+        />
+      ) : null}
       {recording ? (
         <>
           <AudioControls

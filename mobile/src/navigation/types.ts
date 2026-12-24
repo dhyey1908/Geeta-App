@@ -11,10 +11,12 @@ export type TabParamList = {
 };
 
 export type RootStackParamList = {
+  Welcome: undefined;
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Chapter: { chapter: number };
   Verse: { chapter: number; verse: number };
   ListenChapter: { chapter: number };
+  Player: { chapter: number; verse: number };
   Topic: { topicId: string };
   Search: undefined;
   Settings: undefined;

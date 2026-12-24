@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Bookmark, Check, ChevronRight, CloudDownload } from 'lucide-react-native';
+import { Check, ChevronRight, CloudDownload } from 'lucide-react-native';
 import type { Chapter } from '@shared/types.ts';
 import { TOTAL_CHAPTERS } from '@shared/constants.ts';
 import { chapterProgress } from '@shared/progress.ts';
@@ -10,8 +10,9 @@ import { FONT } from '../theme/fonts.ts';
 import { chapterStatus } from '@shared/content.ts';
 import { content } from '../services/index.ts';
 import { errorMessage } from '../hooks/useContent.ts';
-import { useBookmarks, useDownloads, useProgress } from '../hooks/useStore.ts';
+import { useBookmarks, useDownloads, useProgress, useSettings } from '../hooks/useStore.ts';
 import { HeroTone, useTheme } from '../theme/ThemeContext.tsx';
+import { OFFLINE_DOWNLOADS } from '../lib/features.ts';
 import { useRootNav } from '../navigation/types.ts';
 import type { RootStackParamList } from '../navigation/types.ts';
 import { ErrorState, Screen, Skeleton } from '../components/ui.tsx';
@@ -34,6 +35,7 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
   const { state: progress } = useProgress();
   const { isBookmarked } = useBookmarks();
   const { state: dl, manager } = useDownloads();
+  const { settings } = useSettings();
 
   useEffect(() => {
     let cancelled = false;
@@ -73,6 +75,7 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
     <ChapterBody
       chapter={chapter}
       colors={colors}
+      summary={settings.preferredLanguage === 'hi' && chapter.summary.hi ? chapter.summary.hi : chapter.summary.en}
       readCount={p.read}
       readTotal={p.total}
       available={available}
@@ -92,6 +95,7 @@ function ChapterView({ chapterNum }: { chapterNum: number }) {
 
 function ChapterBody(props: {
   chapter: Chapter;
+  summary: string;
   colors: ReturnType<typeof useTheme>['colors'];
   readCount: number;
   readTotal: number;
@@ -115,6 +119,7 @@ function ChapterBody(props: {
       <HeroTone>
         <ChapterHero
           chapter={chapter}
+          summary={props.summary}
           readCount={props.readCount}
           readTotal={props.readTotal}
           showAll={showAll}
@@ -129,6 +134,12 @@ function ChapterBody(props: {
           onDownload={props.onDownload}
         />
       </HeroTone>
+
+      {OFFLINE_DOWNLOADS ? (
+        <Pressable accessibilityRole="link" onPress={() => navigation.navigate('Offline')} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 4 }}>
+          <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' }}>Manage downloads</Text>
+        </Pressable>
+      ) : null}
 
       <View style={{ gap: 8 }} accessibilityLabel={`Verses of chapter ${chapter.chapter_number}`}>
         {Array.from({ length: chapter.verses_count }, (_, i) => i + 1).map((v) => {
@@ -157,7 +168,6 @@ function ChapterBody(props: {
               <Text style={{ flex: 1, color: colors.text, fontSize: 17, fontWeight: '600' }}>
                 Shloka <Text style={{ color: colors.accent, fontWeight: '700' }}>{v}</Text>
               </Text>
-              {marked ? <Bookmark size={16} color={colors.accent} fill={colors.accent} /> : null}
               {current ? (
                 <View style={{ backgroundColor: colors.accent, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2 }}>
                   <Text style={{ color: colors.onAccent, fontSize: 12, fontWeight: '700' }}>Continue</Text>
@@ -174,6 +184,7 @@ function ChapterBody(props: {
 
 function ChapterHero(props: {
   chapter: Chapter;
+  summary: string;
   readCount: number;
   readTotal: number;
   showAll: boolean;
@@ -197,7 +208,7 @@ function ChapterHero(props: {
         {chapter.translation} · {chapter.verses_count} verses
       </Text>
       <Text numberOfLines={props.showAll ? undefined : 4} style={{ color: colors.textSecondary, fontSize: 15, lineHeight: 23 }}>
-        {chapter.summary.en}
+        {props.summary}
       </Text>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: props.showAll }} onPress={props.onToggle} style={{ minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' }}>
         <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '600' }}>{props.showAll ? 'Show less' : 'Read more'}</Text>
@@ -213,24 +224,28 @@ function ChapterHero(props: {
       <Text style={{ color: colors.text, fontSize: 14 }}>
         {props.readCount} of {props.readTotal} read
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: status === 'complete' || props.busy, busy: props.downloading }}
-        disabled={status === 'complete' || props.busy}
-        onPress={props.onDownload}
-        style={({ pressed }) => ({ minHeight: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4, opacity: status === 'complete' ? 0.8 : pressed ? 0.85 : 1 })}
-      >
-        {props.downloading ? <ActivityIndicator size="small" color={colors.accent} /> : status === 'complete' ? <Check size={18} color={colors.accent} /> : <CloudDownload size={18} strokeWidth={1.75} color={colors.accent} />}
-        <Text style={{ color: colors.accent, fontSize: 15, fontWeight: '700' }}>
-          {status === 'complete' ? 'Saved offline' : props.downloading ? `Downloading ${props.liveDone}/${props.liveTotal}` : 'Save offline'}
-        </Text>
-      </Pressable>
-      {status === 'partial' && !props.downloading ? (
-        <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center' }}>
-          {props.available} of {chapter.verses_count} verses saved
-        </Text>
+      {OFFLINE_DOWNLOADS ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: status === 'complete' || props.busy, busy: props.downloading }}
+            disabled={status === 'complete' || props.busy}
+            onPress={props.onDownload}
+            style={({ pressed }) => ({ minHeight: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4, opacity: status === 'complete' ? 0.8 : pressed ? 0.85 : 1 })}
+          >
+            {props.downloading ? <ActivityIndicator size="small" color={colors.accent} /> : status === 'complete' ? <Check size={18} color={colors.accent} /> : <CloudDownload size={18} strokeWidth={1.75} color={colors.accent} />}
+            <Text style={{ color: colors.accent, fontSize: 15, fontWeight: '700' }}>
+              {status === 'complete' ? 'Saved offline' : props.downloading ? `Downloading ${props.liveDone}/${props.liveTotal}` : 'Save offline'}
+            </Text>
+          </Pressable>
+          {status === 'partial' && !props.downloading ? (
+            <Text style={{ color: colors.textSecondary, fontSize: 12, textAlign: 'center' }}>
+              {props.available} of {chapter.verses_count} verses saved
+            </Text>
+          ) : null}
+          {props.downloadError ? <Text style={{ color: colors.danger, fontSize: 12, textAlign: 'center' }}>{props.downloadError}</Text> : null}
+        </>
       ) : null}
-      {props.downloadError ? <Text style={{ color: colors.danger, fontSize: 12, textAlign: 'center' }}>{props.downloadError}</Text> : null}
     </View>
   );
 }

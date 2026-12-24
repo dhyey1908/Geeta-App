@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import type { View as RNView } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import { Share2, Type } from 'lucide-react-native';
+import { Check, Lock, Share2, Type } from 'lucide-react-native';
 import type { TranslationLanguage, VerseRef } from '@shared/types.ts';
-import { CARD_SIZES, CARD_TEMPLATES, CARD_TEMPLATE_IDS, buildShareText, composeCardContent } from '@shared/share.ts';
-import type { CardFormat, CardTemplateId } from '@shared/share.ts';
+import { CARD_SIZES, buildShareText, composeCardContent } from '@shared/share.ts';
+import type { CardFormat } from '@shared/share.ts';
+import { CARD_FRAMES, CARD_STYLES, isLocked } from './shareStyles.ts';
+import type { CardFrameId } from './shareStyles.ts';
 import { useGujarati, useVerse } from '../hooks/useContent.ts';
 import { useSettings } from '../hooks/useStore.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
@@ -29,7 +31,8 @@ export default function ShareSheet({ verseRef, onClose }: { verseRef: VerseRef; 
   const { colors } = useTheme();
   const { settings } = useSettings();
   const { verse, loading, error, retry } = useVerse(verseRef.chapter, verseRef.verse);
-  const [template, setTemplate] = useState<CardTemplateId>('teal');
+  const [template, setTemplate] = useState<string>('teal');
+  const [frame, setFrame] = useState<CardFrameId>('line');
   const [format, setFormat] = useState<CardFormat>('portrait');
   const [language, setLanguage] = useState<TranslationLanguage>(settings.preferredLanguage);
   const [status, setStatus] = useState<string | null>(null);
@@ -38,7 +41,8 @@ export default function ShareSheet({ verseRef, onClose }: { verseRef: VerseRef; 
   const gu = useGujarati(verse, language === 'gu');
 
   const guText = gu.state.status === 'ready' ? gu.state.text : null;
-  const content = useMemo(() => (verse ? composeCardContent(verse, language, guText) : null), [verse, language, guText]);
+  // The card and the text carry no "machine-translated" line, also for Gujarati.
+  const content = useMemo(() => (verse ? { ...composeCardContent(verse, language, guText), note: null } : null), [verse, language, guText]);
   const waitingForGujarati = language === 'gu' && gu.state.status === 'loading';
 
   const logicalH = cardLogicalHeight(format);
@@ -86,20 +90,44 @@ export default function ShareSheet({ verseRef, onClose }: { verseRef: VerseRef; 
             ) : (
               <View style={{ width: CARD_LOGICAL_WIDTH * scale, height: logicalH * scale, overflow: 'hidden', borderRadius: 8 }}>
                 <View style={{ width: CARD_LOGICAL_WIDTH, height: logicalH, transform: [{ scale }], transformOrigin: 'top left' }}>
-                  <ShareCard ref={cardRef} content={content} templateId={template} format={format} />
+                  <ShareCard ref={cardRef} content={content} templateId={template} frameId={frame} format={format} />
                 </View>
               </View>
             )}
           </View>
 
           <View style={{ gap: 6 }}>
-            <Txt variant="label">Template</Txt>
+            <Txt variant="label">Colour</Txt>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Card colour" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+              {CARD_STYLES.map((s) => {
+                const locked = isLocked(s);
+                const on = template === s.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${s.label}${locked ? ', paid' : ''}`}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => (locked ? setStatus('This colour will come with the paid plan.') : (setStatus(null), setTemplate(s.id)))}
+                    style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: on ? colors.accent : colors.border, backgroundColor: s.background, overflow: 'hidden' }}
+                  >
+                    {locked ? <Lock size={16} color={s.accent} /> : on ? <Check size={18} strokeWidth={3} color={s.accent} /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          <View style={{ gap: 6 }}>
+            <Txt variant="label">Frame</Txt>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {CARD_TEMPLATE_IDS.map((id) => (
-                <Chip key={id} selected={template === id} onPress={() => setTemplate(id)}>
-                  {CARD_TEMPLATES[id].label}
-                </Chip>
-              ))}
+              {CARD_FRAMES.map((f) => {
+                const locked = isLocked(f);
+                return (
+                  <Chip key={f.id} selected={frame === f.id} onPress={() => (locked ? setStatus('This frame will come with the paid plan.') : (setStatus(null), setFrame(f.id)))}>
+                    {locked ? `${f.label} · Paid` : f.label}
+                  </Chip>
+                );
+              })}
             </View>
           </View>
           <View style={{ gap: 6 }}>
@@ -119,7 +147,6 @@ export default function ShareSheet({ verseRef, onClose }: { verseRef: VerseRef; 
                 </Button>
               </View>
             ) : null}
-            {language === 'gu' ? <Txt variant="tiny">Gujarati is machine-translated and labelled as such on the card.</Txt> : null}
           </View>
 
           <View style={{ gap: 8 }}>

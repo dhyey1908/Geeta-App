@@ -10,6 +10,7 @@ import { loadDailyShloka } from '@shared/daily.ts';
 import { migrateNumbering } from '@shared/numberingMigration.ts';
 import { purgeStaleAudio } from '@shared/audioMigration.ts';
 import { prepareSearch } from '@shared/prepareSearch.ts';
+import { GUJARATI_MEANING } from '../lib/features.ts';
 import NetInfo from '@react-native-community/netinfo';
 import { audioStore } from '../lib/audioLibrary.ts';
 import { createAsyncStorageKV } from '../storage/kv.ts';
@@ -62,7 +63,8 @@ export async function initServices(): Promise<void> {
   void (async () => {
     try {
       await contentStore.forEachVerse((verse) => searchIndex.add(verse));
-      for (const g of await gujarati.loadAllCached()) searchIndex.setGujarati(g.chapter, g.verse, g.text);
+      // Gujarati meanings are not offered for now, so they are not searched either.
+      if (GUJARATI_MEANING) for (const g of await gujarati.loadAllCached()) searchIndex.setGujarati(g.chapter, g.verse, g.text);
     } catch (err) {
       console.warn('[init] search index', err);
     }

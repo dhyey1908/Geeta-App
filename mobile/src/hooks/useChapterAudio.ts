@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { verseCount } from '@shared/constants.ts';
+import { CHAPTER_VERSE_COUNTS, verseCount } from '@shared/constants.ts';
 import { downloadChapterAudio } from '@shared/audioCache.ts';
 import { AUDIO_SOURCE, audioStore } from '../lib/audioLibrary.ts';
 
@@ -64,4 +64,76 @@ export function useChapterAudio(chapter: number, onChanged?: () => void) {
   }, [chapter, refresh, onChanged]);
 
   return { ...state, download, cancel, remove };
+}
+
+export interface AllAudioState {
+  /** Recordings saved on this device, per chapter (index 0 = chapter 1). */
+  saved: number[];
+  /** The chapter being saved right now. */
+  active: { chapter: number; done: number; total: number } | null;
+  error: string | null;
+}
+
+/** Offline chanting for every chapter at once: counts, "save all", save or remove one chapter, remove everything. */
+export function useAllChapterAudio() {
+  const [state, setState] = useState<AllAudioState>({ saved: CHAPTER_VERSE_COUNTS.map(() => 0), active: null, error: null });
+  const abort = useRef({ aborted: false });
+
+  const refresh = useCallback(async () => {
+    const saved = await Promise.all(CHAPTER_VERSE_COUNTS.map((_, i) => audioStore.savedVerses(i + 1).then((v) => v.length)));
+    setState((s) => ({ ...s, saved }));
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const signal = abort.current;
+    return () => {
+      signal.aborted = true;
+    };
+  }, [refresh]);
+
+  const run = useCallback(
+    async (chapters: number[]) => {
+      const signal = { aborted: false };
+      abort.current = signal;
+      let failed = 0;
+      for (const chapter of chapters) {
+        if (signal.aborted) break;
+        const total = verseCount(chapter);
+        setState((s) => ({ ...s, active: { chapter, done: 0, total }, error: null }));
+        try {
+          const result = await downloadChapterAudio(chapter, audioStore, AUDIO_SOURCE, {
+            signal,
+            onProgress: (p) => setState((s) => ({ ...s, active: { chapter, done: p.done, total } })),
+          });
+          failed += result.failed.length;
+        } catch (e) {
+          setState((s) => ({ ...s, active: null, error: e instanceof Error ? e.message : 'The download failed.' }));
+          await refresh();
+          return;
+        }
+        await refresh();
+      }
+      setState((s) => ({ ...s, active: null, error: failed ? `${failed} recording${failed === 1 ? '' : 's'} could not be saved. Check your connection and try again.` : null }));
+      await refresh();
+    },
+    [refresh],
+  );
+
+  return {
+    ...state,
+    downloadChapter: (chapter: number) => run([chapter]),
+    downloadAll: () => run(CHAPTER_VERSE_COUNTS.map((_, i) => i + 1).filter((c) => state.saved[c - 1] < verseCount(c))),
+    cancel: () => {
+      abort.current.aborted = true;
+    },
+    removeChapter: async (chapter: number) => {
+      await audioStore.removeChapter(chapter);
+      await refresh();
+    },
+    removeAll: async () => {
+      await audioStore.clear();
+      await refresh();
+    },
+  };
 }

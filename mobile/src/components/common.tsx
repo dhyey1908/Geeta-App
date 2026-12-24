@@ -8,11 +8,11 @@ import { useApp } from '../context/AppContext.tsx';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { IconButton } from './ui.tsx';
 
-export function HighlightText({ text, tokens, style }: { text: string; tokens: readonly string[]; style?: StyleProp<TextStyle> }) {
+export function HighlightText({ text, tokens, style, numberOfLines }: { text: string; tokens: readonly string[]; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   const { colors } = useTheme();
   const parts = useMemo(() => splitByMatches(text, tokens), [text, tokens]);
   return (
-    <Text style={style}>
+    <Text style={style} numberOfLines={numberOfLines}>
       {parts.map((p, i) => (p.match ? (
         <Text key={i} style={{ backgroundColor: colors.highlight, color: colors.text }}>
           {p.text}

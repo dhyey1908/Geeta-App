@@ -24,6 +24,7 @@ export function MiniPlayer({ screen }: Props) {
   if (pb.chapter === null || pb.verse === null || pb.status === 'idle') return null;
   const params = (screen?.params ?? {}) as { chapter?: number; verse?: number };
   if (screen?.name === 'Verse' && params.chapter === pb.chapter && params.verse === pb.verse) return null;
+  if (screen?.name === 'Player') return null;
   if (screen?.name === 'ListenChapter' && pb.chapterMode && params.chapter === pb.chapter) return null;
 
   const loading = pb.status === 'loading';
@@ -41,8 +42,8 @@ export function MiniPlayer({ screen }: Props) {
         <Image source={require('../../assets/logo-small.png')} style={{ width: 40, height: 40, borderRadius: 10 }} accessibilityIgnoresInvertColors />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Open ${verseRefLabel(chapter, verse)}`}
-          onPress={() => navigationRef.isReady() && (pb.chapterMode ? navigationRef.navigate('ListenChapter', { chapter }) : navigationRef.navigate('Verse', { chapter, verse }))}
+          accessibilityLabel={`Open player for ${verseRefLabel(chapter, verse)}`}
+          onPress={() => navigationRef.isReady() && (pb.chapterMode ? navigationRef.navigate('ListenChapter', { chapter }) : navigationRef.navigate('Player', { chapter, verse }))}
           style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
         >
           <Text style={{ color: colors.textSecondary, fontSize: 11, fontFamily: FONT.bodyMedium }}>{failed ? 'Recording stopped' : 'Now chanting'}</Text>

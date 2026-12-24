@@ -29,6 +29,13 @@ function saved(): Array<{ chapter: number; verse: number; file: File }> {
   return out;
 }
 
+/** How many recordings are saved for each chapter (index 0 = chapter 1), from one pass over the folder. */
+export function savedChapterCounts(chapterCount: number): number[] {
+  const counts = Array.from({ length: chapterCount }, () => 0);
+  for (const s of saved()) if (s.chapter >= 1 && s.chapter <= chapterCount) counts[s.chapter - 1]++;
+  return counts;
+}
+
 /** Recordings kept in the app's document folder so they play without a connection. */
 export const audioStore: AudioStore = {
   async has(chapter, verse) {

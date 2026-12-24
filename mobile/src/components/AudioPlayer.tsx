@@ -9,6 +9,7 @@ import { PLAYER_RATES, formatBytes, formatClock, progressRatio, rateLabel } from
 import type { AudioPlayerApi } from '../hooks/useAudioPlayer.ts';
 import { useChapterAudio } from '../hooks/useChapterAudio.ts';
 import { audioStore } from '../lib/audioLibrary.ts';
+import { OFFLINE_DOWNLOADS } from '../lib/features.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { Button, Card, ConfirmDialog, IconButton, Toggle, Txt } from './ui.tsx';
 
@@ -137,7 +138,7 @@ export function AudioControls({ player, chapter, onPlay, onPrev, onNext, hideAut
           <IconButton icon={SkipForward} label="Next shloka" disabled={!onNext} onPress={onNext} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          {offlineCopy ? <CheckCircle2 size={16} color={colors.accent} accessibilityLabel="Saved offline" /> : null}
+          {OFFLINE_DOWNLOADS && offlineCopy ? <CheckCircle2 size={16} color={colors.accent} accessibilityLabel="Saved offline" /> : null}
           <IconButton icon={repeat === 'one' ? Repeat1 : Repeat} label={repeat === 'one' ? 'Repeat this shloka: on' : 'Repeat this shloka: off'} active={repeat === 'one'} onPress={() => player.setRepeat(repeat === 'one' ? 'off' : 'one')} />
         </View>
       </View>
@@ -160,7 +161,7 @@ export function AudioControls({ player, chapter, onPlay, onPrev, onNext, hideAut
       </View>
 
       {!hideAutoNext ? <Toggle checked={autoNext} onChange={player.setAutoNext} label="Play through the chapter" description="Continue with the next shloka automatically." /> : null}
-      <ChapterAudioDownload chapter={chapter} />
+      {OFFLINE_DOWNLOADS ? <ChapterAudioDownload chapter={chapter} /> : null}
 
       {player.error ? (
         <Txt variant="small" style={{ color: colors.danger }} accessibilityRole="alert">

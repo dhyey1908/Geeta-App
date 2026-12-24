@@ -3,10 +3,19 @@ import type { RecitationResult } from '@shared/audio.ts';
 import { playerPrefs } from '@shared/player.ts';
 import type { PlayerRate, RepeatMode, VerseRef } from '@shared/player.ts';
 import { audioController } from '../lib/audioController.ts';
-import type { PlayerStatus } from '../lib/audioController.ts';
+import type { PlaybackState, PlayerStatus } from '../lib/audioController.ts';
 import { audioStore } from '../lib/audioLibrary.ts';
 
 export type { PlayerStatus };
+
+/**
+ * One value out of the app-wide playback state. The position changes four times a second, so a screen that
+ * only needs "which shloka is playing" reads it through this and re-renders only when that value changes
+ * (the selector must return a plain value such as a number, string or boolean).
+ */
+export function usePlayback<T extends string | number | boolean | null>(select: (state: PlaybackState) => T): T {
+  return useSyncExternalStore(audioController.subscribe, () => select(audioController.getState()));
+}
 
 /**
  * The chanting player as seen from one verse: play / pause / restart / seek, speed, repeat, automatic

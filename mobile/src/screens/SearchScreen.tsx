@@ -6,16 +6,18 @@ import { TOTAL_CHAPTERS, TOTAL_VERSES } from '@shared/constants.ts';
 import { SEARCH_LANG_LABEL, chaptersMissingFromIndex, pushSearchHistory, saveSearchHistory, search } from '@shared/search.ts';
 import type { SearchLang } from '@shared/search.ts';
 import { kv, loadSearchHistory, searchIndex } from '../services/index.ts';
+import { adhyayaLabel } from '@shared/sanskrit.ts';
 import { useChapters } from '../hooks/useContent.ts';
 import { useDebounced, useDownloads, useSearchIndexVersion } from '../hooks/useStore.ts';
 import { useRootNav } from '../navigation/types.ts';
+import { GUJARATI_MEANING, OFFLINE_DOWNLOADS } from '../lib/features.ts';
 import { FONT } from '../theme/fonts.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
 import { HighlightText } from '../components/common.tsx';
 import { TopicIcon } from '../components/TopicIcon.tsx';
 import { Card, Chip, EmptyState, IconButton, Screen, Select, Skeleton, Txt } from '../components/ui.tsx';
 
-const LANGS = Object.keys(SEARCH_LANG_LABEL) as SearchLang[];
+const LANGS = (Object.keys(SEARCH_LANG_LABEL) as SearchLang[]).filter((l) => GUJARATI_MEANING || l !== 'gu');
 const FIELD_LABEL = { sa: 'Sanskrit', tr: 'Roman', hi: 'Hindi', gu: 'Gujarati', en: 'English' } as const;
 
 export default function SearchScreen() {
@@ -51,11 +53,12 @@ export default function SearchScreen() {
 
   const pending = query.trim() !== debounced.trim();
   const hasQuery = debounced.trim().length > 0;
+  const chapterNames = new Map(chapters.map((c) => [c.chapter_number, c.name]));
   const total = results.chapters.length + results.topics.length + results.verses.length + (results.reference ? 1 : 0);
   const missing = chaptersMissingFromIndex(searchIndex);
   const covered = TOTAL_CHAPTERS - missing.length;
 
-  const chapterOptions = [{ value: '', label: 'All chapters' }, ...Array.from({ length: TOTAL_CHAPTERS }, (_, i) => ({ value: String(i + 1), label: `Chapter ${i + 1}` }))];
+  const chapterOptions = [{ value: '', label: 'All chapters' }, ...Array.from({ length: TOTAL_CHAPTERS }, (_, i) => ({ value: String(i + 1), label: adhyayaLabel(i + 1) }))];
 
   return (
     <Screen>
@@ -65,13 +68,13 @@ export default function SearchScreen() {
           value={query}
           onChangeText={setQuery}
           onSubmitEditing={() => remember(query)}
-          placeholder="Chapter, 2.47, कर्म, karma, “fear”…"
+          placeholder="Search: 2.47, karma, fear…"
           placeholderTextColor={colors.textSecondary}
           accessibilityLabel="Search the Bhagavad Gita"
           returnKeyType="search"
           autoFocus
           autoCorrect={false}
-          style={{ minHeight: 48, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingLeft: 40, paddingRight: 44, fontSize: 16, fontFamily: FONT.body, color: colors.text }}
+          style={{ minHeight: 48, borderRadius: 24, borderWidth: 2, borderColor: colors.accent, backgroundColor: colors.surface, paddingLeft: 40, paddingRight: 44, fontSize: 16, fontFamily: FONT.body, color: colors.text }}
         />
         {query ? (
           <View style={{ position: 'absolute', right: 0 }}>
@@ -98,7 +101,7 @@ export default function SearchScreen() {
               ? `Getting ready to search every verse: ${searchIndex.size()} of ${TOTAL_VERSES} verses are on this device so far. Results improve as this fills in.`
               : `Verse search covers ${searchIndex.size()} of ${TOTAL_VERSES} verses on this device (${covered} of ${TOTAL_CHAPTERS} chapters fully). It fills in by itself when you are online. Chapter names, references and topics are always searchable.`}
           </Txt>
-          {!dl.running ? (
+          {OFFLINE_DOWNLOADS && !dl.running ? (
             <Pressable accessibilityRole="link" onPress={() => nav.navigate('Offline')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}>
               <CloudDownload size={16} color={colors.accent} />
               <Text style={{ color: colors.accent, fontWeight: '600' }}>Download now</Text>
@@ -221,9 +224,9 @@ export default function SearchScreen() {
 
           {results.verses.length > 0 ? (
             <View style={{ gap: 12 }}>
-              <Txt variant="small" style={{ fontWeight: '700', color: colors.textSecondary }}>
-                Verses ({results.verses.length}
-                {results.truncated ? '+' : ''})
+              <Txt variant="small" style={{ color: colors.textSecondary }}>
+                {results.verses.length}
+                {results.truncated ? '+' : ''} {results.verses.length === 1 && !results.truncated ? 'verse' : 'verses'} found
               </Txt>
               {results.verses.map((hit) => (
                 <Card
@@ -236,15 +239,16 @@ export default function SearchScreen() {
                   style={{ gap: 4 }}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 12 }}>
+                    <Text numberOfLines={1} style={{ flex: 1, color: colors.accent, fontWeight: '700', fontSize: 14 }}>
                       {hit.chapter}.{hit.verse}
+                      {chapterNames.get(hit.chapter) ? <Text style={{ fontFamily: FONT.sanskrit }}> · {chapterNames.get(hit.chapter)}</Text> : null}
                     </Text>
                     <View style={{ backgroundColor: colors.accentSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}>
-                      <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 11 }}>Matched in {FIELD_LABEL[hit.field]}</Text>
+                      <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 12 }}>{FIELD_LABEL[hit.field]}</Text>
                     </View>
                   </View>
-                  <HighlightText text={hit.slok} tokens={results.tokens} style={{ color: colors.text, fontWeight: '600', fontSize: 17, lineHeight: 28 }} />
-                  {hit.field !== 'sa' ? <HighlightText text={hit.snippet} tokens={results.tokens} style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 20 }} /> : null}
+                  <HighlightText text={hit.slok} tokens={results.tokens} numberOfLines={2} style={{ color: colors.text, fontFamily: FONT.sanskrit, fontSize: 17, lineHeight: 28 }} />
+                  {hit.field !== 'sa' ? <HighlightText text={hit.snippet} tokens={results.tokens} style={{ color: colors.textSecondary, fontSize: 15, lineHeight: 22 }} /> : null}
                 </Card>
               ))}
               {results.truncated ? (

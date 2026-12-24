@@ -133,6 +133,9 @@ function VerseView({ chapter, verseNum }: { chapter: number; verseNum: number })
             <TranslationsSection verse={verse} order={orderedTranslationLanguages(settings)} gujarati={gu.state} onRetryGujarati={gu.retry} />
 
             <ListenCard verse={verse} gujarati={gu.state} onNavigate={goto} />
+            <Pressable accessibilityRole="button" onPress={() => nav.navigate('Player', { chapter, verse: verseNum })} style={{ minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
+              <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline' }}>Open full player</Text>
+            </Pressable>
             <CommentarySection key={`c-${chapter}.${verseNum}`} verse={verse} defaultAuthor={settings.commentaryAuthor} />
             <VerseNotes chapter={chapter} verse={verseNum} />
           </View>

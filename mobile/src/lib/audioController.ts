@@ -6,6 +6,7 @@ import type { RecitationResult } from '@shared/audio.ts';
 import { actionAfterEnd, audioUrlFor, playerPrefs } from '@shared/player.ts';
 import type { PlayerRate, VerseRef } from '@shared/player.ts';
 import { AUDIO_SOURCE, audioStore } from './audioLibrary.ts';
+import { OFFLINE_DOWNLOADS } from './features.ts';
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
@@ -156,8 +157,9 @@ async function play(chapter: number, verse: number, opts: { chapterMode?: boolea
         if (!started) {
           started = true;
           settle('started');
-          // Keep a copy for offline use while the verse is being heard (best effort).
-          if (!fromCache && remote) {
+          // Keep a copy for offline use while the verse is being heard (best effort). Off while downloads are
+          // switched off: the second download competes with the stream for the connection and made it stall.
+          if (OFFLINE_DOWNLOADS && !fromCache && remote) {
             void audioStore
               .save(chapter, verse, remote)
               .then(() => set({ savedTick: state.savedTick + 1 }))
@@ -211,6 +213,11 @@ export const audioController = {
     const t = Math.max(0, seconds);
     set({ position: t });
     void p.seekTo(t);
+  },
+  /** Keep going to the end of the chapter (or stop doing so) without restarting the shloka. */
+  setChapterMode(on: boolean) {
+    if (on && playerPrefs.get().repeat === 'one') playerPrefs.set({ repeat: 'off' });
+    set({ chapterMode: on });
   },
   setRate(rate: PlayerRate) {
     playerPrefs.set({ rate });

@@ -2,41 +2,61 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { Text } from '../theme/Text.tsx';
-import { Bell, BellOff, CloudDownload, ExternalLink } from 'lucide-react-native';
+import { Bell, BellOff, ChevronDown, ChevronRight } from 'lucide-react-native';
 import type { AppSettings, FontSize, ThemePreference, TranslationLanguage } from '@shared/types.ts';
-import { APP_NAME, APP_VERSION } from '@shared/constants.ts';
 import { FONT_SIZES, FONT_SIZE_LABEL, THEME_LABEL, THEME_PREFERENCES } from '@shared/settings.ts';
 import { clampTime, formatReminderTime } from '@shared/reminders.ts';
-import { DATA_SOURCE, TRANSLATION_SERVICE, attributionLines } from '@shared/about.ts';
-import { AUDIO_SOURCE } from '../lib/audioLibrary.ts';
+import { audioStore } from '../lib/audioLibrary.ts';
+import { OFFLINE_DOWNLOADS } from '../lib/features.ts';
 import { overallProgress } from '@shared/progress.ts';
-import { useProgress, useSettings } from '../hooks/useStore.ts';
+import { useDownloads, useProgress, useSettings } from '../hooks/useStore.ts';
 import { useRootNav } from '../navigation/types.ts';
 import { getReminderPermission, requestReminderPermission, sendTestReminder } from '../lib/notifications.ts';
 import type { ReminderPermission } from '../lib/notifications.ts';
 import { useTheme } from '../theme/ThemeContext.tsx';
-import { FONT } from '../theme/fonts.ts';
-import { BodyText, SanskritText } from '../components/VerseParts.tsx';
-import { Button, Card, ConfirmDialog, Screen, Segmented, Select, Toggle, Txt } from '../components/ui.tsx';
+import { formatBytes } from '../components/common.tsx';
+import { Button, ConfirmDialog, Screen, Segmented, Select, Toggle, Txt } from '../components/ui.tsx';
 import { Pressable } from 'react-native';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const { colors } = useTheme();
   return (
-    <View style={{ gap: 4 }}>
-      <Txt variant="label" accessibilityRole="header" style={{ paddingHorizontal: 4 }}>
+    <View style={{ gap: 6 }}>
+      <Txt variant="label" accessibilityRole="header" style={{ paddingHorizontal: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>
         {title}
       </Txt>
-      <Card style={{ gap: 16 }}>{children}</Card>
+      <View style={{ gap: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 12 }}>{children}</View>
     </View>
+  );
+}
+
+/** A row that opens another screen or confirms a data change. */
+function Row({ label, detail, danger, disabled, onPress, right }: { label: string; detail?: string; danger?: boolean; disabled?: boolean; onPress: () => void; right?: string }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 8, opacity: disabled ? 0.5 : pressed ? 0.9 : 1 })}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: danger ? colors.danger : colors.text, fontSize: 16, fontWeight: '600' }}>{label}</Text>
+        {detail ? <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{detail}</Text> : null}
+      </View>
+      {right ? <Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: '500' }}>{right}</Text> : null}
+      <ChevronRight size={18} color={colors.textSecondary} />
+    </Pressable>
   );
 }
 
 const FONT_OPTIONS = FONT_SIZES.map((v) => ({ value: v, label: FONT_SIZE_LABEL[v] }));
 const LANG_OPTIONS: Array<{ value: TranslationLanguage; label: string }> = [
-  { value: 'hi', label: 'Hindi' },
-  { value: 'gu', label: 'Gujarati' },
+  { value: 'hi', label: 'हिन्दी' },
   { value: 'en', label: 'English' },
 ];
+const LANG_NAME: Record<TranslationLanguage, string> = { hi: 'Hindi', gu: 'Gujarati', en: 'English' };
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: formatReminderTime(h, 0).replace(':00', '') }));
 
 function minuteOptions(current: number) {
@@ -50,6 +70,9 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const { settings, update, reset } = useSettings();
   const progress = useProgress();
+  const { state: dl } = useDownloads();
+  const [audioBytes, setAudioBytes] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [confirm, setConfirm] = useState<null | 'settings' | 'progress'>(null);
   const [permission, setPermission] = useState<ReminderPermission>('undetermined');
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,6 +80,11 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     void getReminderPermission().then(setPermission);
+    let live = true;
+    if (OFFLINE_DOWNLOADS) void audioStore.usage().then((u) => live && setAudioBytes(u.bytes));
+    return () => {
+      live = false;
+    };
   }, []);
 
   const setVisible = (lang: TranslationLanguage, value: boolean) =>
@@ -87,71 +115,88 @@ export default function SettingsScreen() {
   // The OS schedule itself is kept in sync by AppProvider whenever these settings change.
   const { enabled, hour, minute } = settings.notifications;
 
+  // One "Text size" control moves both sizes together; the two can still be set apart under "More reading options".
+  const sizeIndex = FONT_SIZES.indexOf(settings.sanskritFontSize);
+  const step = (d: number) => {
+    const size = FONT_SIZES[Math.max(0, Math.min(FONT_SIZES.length - 1, sizeIndex + d))];
+    update({ sanskritFontSize: size, translationFontSize: size });
+  };
+  const stepStyle = (off: boolean) => ({ width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center' as const, justifyContent: 'center' as const, opacity: off ? 0.4 : 1 });
+
   return (
     <Screen style={{ gap: 24 }}>
-      <Txt variant="muted" style={{ marginBottom: -8 }}>
-        Changes apply immediately and are saved on this device.
-      </Txt>
-
-      <Section title="Appearance">
-        <View style={{ gap: 8 }}>
-          <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
-            Theme
-          </Txt>
-          <Segmented<ThemePreference> label="Theme" value={settings.theme} onChange={(theme) => update({ theme })} options={THEME_PREFERENCES.map((v) => ({ value: v, label: THEME_LABEL[v] }))} />
-        </View>
-        <View style={{ gap: 8 }}>
-          <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
-            Sanskrit font size
-          </Txt>
-          <Segmented<FontSize> label="Sanskrit font size" value={settings.sanskritFontSize} onChange={(sanskritFontSize) => update({ sanskritFontSize })} options={FONT_OPTIONS} />
-        </View>
-        <View style={{ gap: 8 }}>
-          <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
-            Translation font size
-          </Txt>
-          <Segmented<FontSize> label="Translation font size" value={settings.translationFontSize} onChange={(translationFontSize) => update({ translationFontSize })} options={FONT_OPTIONS} />
-        </View>
-        <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt, borderRadius: 10, padding: 8, gap: 4, alignItems: 'center' }}>
-          <Txt variant="tiny">Live preview</Txt>
-          <SanskritText size={18}>कर्मण्येवाधिकारस्ते मा फलेषु कदाचन ।</SanskritText>
-          {settings.showTransliteration ? <Text style={{ color: colors.textSecondary, fontStyle: 'italic', fontSize: 12 }}>karmaṇyevādhikāraste mā phaleṣu kadācana</Text> : null}
-          <BodyText muted size={12} lang="hi">
-            तेरा कर्म करने में ही अधिकार है, फलों में कभी नहीं।
-          </BodyText>
-        </View>
-      </Section>
-
       <Section title="Reading">
-        <View style={{ gap: 8 }}>
+        <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
+          Theme
+        </Txt>
+        <Segmented<ThemePreference> label="Theme" value={settings.theme} onChange={(theme) => update({ theme })} options={THEME_PREFERENCES.map((v) => ({ value: v, label: THEME_LABEL[v] }))} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
-            Preferred translation language
+            Text size
           </Txt>
-          <Segmented<TranslationLanguage> label="Preferred translation language" value={settings.preferredLanguage} onChange={(preferredLanguage) => update({ preferredLanguage })} options={LANG_OPTIONS} />
-          <Txt variant="tiny">Shown first on each verse, on the daily shloka and on share cards.</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Smaller text" disabled={sizeIndex <= 0} onPress={() => step(-1)} style={stepStyle(sizeIndex <= 0)}>
+              <Text style={{ color: colors.text, fontSize: 15 }}>A−</Text>
+            </Pressable>
+            <Text accessibilityLiveRegion="polite" style={{ width: 56, textAlign: 'center', color: colors.text, fontWeight: '700' }}>
+              {FONT_SIZE_LABEL[settings.sanskritFontSize]}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Larger text" disabled={sizeIndex >= FONT_SIZES.length - 1} onPress={() => step(1)} style={stepStyle(sizeIndex >= FONT_SIZES.length - 1)}>
+              <Text style={{ color: colors.text, fontSize: 20 }}>A+</Text>
+            </Pressable>
+          </View>
         </View>
-        <View>
-          <Toggle checked={settings.showTransliteration} onChange={(showTransliteration) => update({ showTransliteration })} label="Show Roman transliteration" />
-          {LANG_OPTIONS.map(({ value, label }) => (
-            <Toggle
-              key={value}
-              checked={settings.visibleTranslations[value]}
-              onChange={(v) => setVisible(value, v)}
-              label={`Show ${label} translation`}
-              description={value === 'gu' ? 'Machine translated from Hindi' : undefined}
-              disabled={settings.visibleTranslations[value] && Object.values(settings.visibleTranslations).filter(Boolean).length === 1}
-            />
-          ))}
+        <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
+          Meaning language
+        </Txt>
+        <Segmented<TranslationLanguage> label="Meaning language" value={settings.preferredLanguage} onChange={(preferredLanguage) => update({ preferredLanguage })} options={LANG_OPTIONS} />
+
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 4 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: moreOpen }}
+            onPress={() => setMoreOpen((v) => !v)}
+            style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          >
+            <Text style={{ color: colors.accent, fontSize: 14, fontWeight: '600' }}>More reading options</Text>
+            <View style={{ transform: [{ rotate: moreOpen ? '180deg' : '0deg' }] }}>
+              <ChevronDown size={18} color={colors.accent} />
+            </View>
+          </Pressable>
+          {moreOpen ? (
+            <View style={{ gap: 8, paddingBottom: 4 }}>
+              <Txt variant="small" style={{ fontWeight: '600' }}>
+                Shloka size
+              </Txt>
+              <Segmented<FontSize> label="Shloka size" value={settings.sanskritFontSize} onChange={(sanskritFontSize) => update({ sanskritFontSize })} options={FONT_OPTIONS} />
+              <Txt variant="small" style={{ fontWeight: '600' }}>
+                Meaning size
+              </Txt>
+              <Segmented<FontSize> label="Meaning size" value={settings.translationFontSize} onChange={(translationFontSize) => update({ translationFontSize })} options={FONT_OPTIONS} />
+              <Txt variant="small" style={{ fontWeight: '600' }}>
+                Languages shown on each verse
+              </Txt>
+              {LANG_OPTIONS.map(({ value }) => (
+                <Toggle
+                  key={value}
+                  checked={settings.visibleTranslations[value]}
+                  onChange={(v) => setVisible(value, v)}
+                  label={LANG_NAME[value]}
+                  disabled={settings.visibleTranslations[value] && Object.values(settings.visibleTranslations).filter(Boolean).length === 1}
+                />
+              ))}
+              <Txt variant="tiny">At least one language stays visible.</Txt>
+            </View>
+          ) : null}
         </View>
-        <Txt variant="tiny">At least one translation stays visible.</Txt>
       </Section>
 
       <Section title="Daily reminder">
         <Toggle
           checked={enabled && permission === 'granted'}
           onChange={(v) => void toggleReminders(v)}
-          label="Remind me to read today’s shloka"
-          description={`Notification at ${formatReminderTime(hour, minute)}`}
+          label="Remind me to read"
+          description={`At ${formatReminderTime(hour, minute)}`}
         />
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1 }}>
@@ -163,7 +208,7 @@ export default function SettingsScreen() {
         </View>
         {permission === 'granted' ? (
           <Button variant="secondary" icon={Bell} onPress={() => void sendTest()} style={{ alignSelf: 'flex-start' }}>
-            Send test
+            Send a test
           </Button>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
@@ -186,58 +231,22 @@ export default function SettingsScreen() {
         ) : null}
       </Section>
 
-      <Section title="Offline content">
-        <Txt variant="muted">Download chapters so you can read them without internet. Bookmarks, notes and progress always work offline.</Txt>
-        <Button variant="secondary" icon={CloudDownload} onPress={() => nav.navigate('Offline')}>
-          Manage offline content
-        </Button>
-      </Section>
-
-      <Section title="Data">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: overall.read === 0 && !progress.state.last }}
-          disabled={overall.read === 0 && !progress.state.last}
-          onPress={() => setConfirm('progress')}
-          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, opacity: overall.read === 0 && !progress.state.last ? 0.5 : 1 }}
-        >
-          <Text style={{ color: colors.danger, fontSize: 14, fontWeight: '600' }}>Reset reading progress</Text>
-          <Txt variant="muted">
-            {overall.read} of {overall.total} verses marked as read.
+      {OFFLINE_DOWNLOADS ? (
+        <View style={{ gap: 6 }}>
+          <Txt variant="label" accessibilityRole="header" style={{ paddingHorizontal: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            Offline
           </Txt>
-        </Pressable>
-        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginVertical: -4 }} />
-        <Pressable accessibilityRole="button" onPress={() => setConfirm('settings')} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
-          <Text style={{ color: colors.danger, fontSize: 14, fontWeight: '600' }}>Reset settings</Text>
-          <Txt variant="muted">Restore every setting above to its default.</Txt>
-        </Pressable>
-      </Section>
+          <Row label="Downloads" right={formatBytes(dl.usage.bytes + audioBytes)} onPress={() => nav.navigate('Offline')} />
+        </View>
+      ) : null}
 
-      <Section title="About">
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt variant="body">{APP_NAME} · Version</Txt>
-          <Text style={{ color: colors.textSecondary, fontSize: 12, fontFamily: FONT.mono }}>{APP_VERSION}</Text>
-        </View>
-        <View style={{ gap: 2 }}>
-          <Txt variant="label">Data source</Txt>
-          <Button variant="ghost" icon={ExternalLink} onPress={() => void Linking.openURL(DATA_SOURCE.url)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}>
-            {DATA_SOURCE.name}
-          </Button>
-          <Txt variant="tiny">{DATA_SOURCE.license}</Txt>
-        </View>
-        <View style={{ gap: 2 }}>
-          <Txt variant="label">Gujarati translation</Txt>
-          <Txt variant="muted">{TRANSLATION_SERVICE.note}</Txt>
-        </View>
-        <View style={{ gap: 4 }}>
-          <Txt variant="label">Credits</Txt>
-          {attributionLines(AUDIO_SOURCE.padded).map((l) => (
-            <Txt key={l} variant="muted">
-              • {l}
-            </Txt>
-          ))}
-        </View>
-      </Section>
+      <View style={{ gap: 8 }}>
+        <Txt variant="label" accessibilityRole="header" style={{ paddingHorizontal: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          Data
+        </Txt>
+        <Row label="Reset reading progress" detail={`${overall.read} of ${overall.total} verses marked as read`} danger disabled={overall.read === 0 && !progress.state.last} onPress={() => setConfirm('progress')} />
+        <Row label="Reset settings" danger onPress={() => setConfirm('settings')} />
+      </View>
 
       <ConfirmDialog
         open={confirm === 'progress'}
@@ -253,7 +262,7 @@ export default function SettingsScreen() {
       <ConfirmDialog
         open={confirm === 'settings'}
         title="Reset settings?"
-        message="Theme, font sizes, languages and reminders return to their defaults. Your bookmarks, notes and progress are kept."
+        message="Theme, text sizes, languages and the reminder return to their defaults. Your bookmarks, notes and progress are kept."
         confirmLabel="Reset settings"
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
