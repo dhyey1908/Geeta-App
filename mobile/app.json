@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Geeta Slok",
+    "name": "Gita Saarthi",
     "slug": "geeta-slok",
-    "scheme": "geetaslok",
+    "scheme": "gitasaarthi",
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.bhagavadgita.app",
       "adaptiveIcon": {
-        "backgroundColor": "#003E2E",
+        "backgroundColor": "#4B0309",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

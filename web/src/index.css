@@ -6,7 +6,7 @@
  * The active palette is chosen by <html data-theme="light|dark|sepia">, which is
  * set by an inline script in index.html before first paint.
  */
-/* Palettes mirror shared/theme.ts (THEMES) — the "Geeta Slok UI System" design. */
+/* Palettes mirror shared/theme.ts (THEMES) — the "Gita Saarthi UI System" design. */
 :root,
 [data-theme='light'] {
   --c-bg: #FFFFFF;

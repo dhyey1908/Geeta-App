@@ -66,7 +66,7 @@ function Tabs() {
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, borderTopWidth: 1 },
       }}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ headerTitle: () => <BrandTitle />, title: 'Geeta Slok', tabBarLabel: 'Home', tabBarIcon: icon(House) }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ headerTitle: () => <BrandTitle />, title: 'Gita Saarthi', tabBarLabel: 'Home', tabBarIcon: icon(House) }} />
       <Tab.Screen name="Read" component={ReadScreen} options={{ tabBarIcon: icon(BookOpen) }} />
       <Tab.Screen name="Explore" component={ExploreScreen} options={{ tabBarIcon: icon(Compass) }} />
       <Tab.Screen name="Saved" component={SavedScreen} options={{ tabBarIcon: icon(Bookmark) }} />

@@ -6,7 +6,7 @@ import { NotoSansGujarati_400Regular, NotoSansGujarati_500Medium } from '@expo-g
 import { SplineSansMono_400Regular } from '@expo-google-fonts/spline-sans-mono';
 
 /**
- * Font families from the "Geeta Slok UI System" design:
+ * Font families from the "Gita Saarthi UI System" design:
  * Crimson Pro for headlines, Commissioner for UI/body text, Noto Serif Devanagari for Sanskrit,
  * Noto Sans Devanagari / Gujarati for Hindi and Gujarati translations.
  * React Native needs one registered family per weight, so these are exact family names.

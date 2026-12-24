@@ -68,5 +68,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: geeta-slok-release-apk
+          name: gita-saarthi-release-apk
           path: ${{ env.APK_PATH }}

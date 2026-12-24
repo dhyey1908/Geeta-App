@@ -23,14 +23,14 @@ export async function showDailyReminder(url: string, onClick: () => void): Promi
     // Prefer the service worker (works when the tab is in the background).
     const reg = await navigator.serviceWorker?.getRegistration()
     if (reg) {
-      await reg.showNotification(REMINDER_TITLE, { body: REMINDER_BODY, icon: '/favicon.svg', tag: 'daily-shloka', data: { url } })
+      await reg.showNotification(REMINDER_TITLE, { body: REMINDER_BODY, icon: '/icon-192.png', tag: 'daily-shloka', data: { url } })
       return true
     }
   } catch {
     /* fall through to the page-level notification */
   }
   try {
-    const n = new Notification(REMINDER_TITLE, { body: REMINDER_BODY, icon: '/favicon.svg', tag: 'daily-shloka' })
+    const n = new Notification(REMINDER_TITLE, { body: REMINDER_BODY, icon: '/icon-192.png', tag: 'daily-shloka' })
     n.onclick = () => {
       window.focus()
       onClick()

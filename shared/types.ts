@@ -1,4 +1,4 @@
-// Shared domain types for the Geeta Slok mobile and web apps.
+// Shared domain types for the Gita Saarthi mobile and web apps.
 // Keep this file free of platform imports (React, React Native, DOM-only APIs).
 
 export interface Meaning {

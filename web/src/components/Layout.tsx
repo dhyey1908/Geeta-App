@@ -16,8 +16,8 @@ const NAV: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }>
 
 function Brand() {
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-2" aria-label="Geeta Slok home">
-      <img src="/favicon.svg" alt="" width={28} height={28} className="h-7 w-7" aria-hidden />
+    <Link to="/" className="flex min-h-11 items-center gap-2" aria-label="Gita Saarthi home">
+      <img src="/icon-192.png" alt="" width={28} height={28} className="h-7 w-7 rounded-md" aria-hidden />
       <span className="font-deva text-xl font-semibold text-fg">{SA.appName}</span>
     </Link>
   )

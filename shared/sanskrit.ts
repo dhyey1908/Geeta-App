@@ -20,7 +20,7 @@ export const adhyayaShort = (chapter: number): string => `अ. ${devanagariNumbe
 export const shlokaCountLabel = (count: number): string => `${devanagariNumber(count)} श्लोकाः`;
 
 export const SANSKRIT_LABELS = {
-  appName: 'गीता श्लोक',
+  appName: 'गीता सारथी',
   home: 'गृहम्',
   read: 'पठनम्',
   explore: 'अन्वेषणम्',

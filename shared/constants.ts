@@ -3,7 +3,7 @@
 
 import { SOURCE_VERSE_OFFSET } from './numbering.ts';
 
-export const APP_NAME = 'Geeta Slok';
+export const APP_NAME = 'Gita Saarthi';
 export const APP_VERSION = '1.1.0';
 export const API_BASE_URL = 'https://vedicscriptures.github.io';
 export const MYMEMORY_URL = 'https://api.mymemory.translated.net/get';

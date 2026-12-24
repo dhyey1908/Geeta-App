@@ -1,15 +1,15 @@
 /*
- * Geeta Slok service worker — makes the app SHELL available offline.
+ * Gita Saarthi service worker — makes the app SHELL available offline.
  * Verse content is NOT cached here; it lives in IndexedDB (see src/storage/contentStore.ts).
  *
  *  - navigations: network first, fall back to the cached app shell (index.html)
  *  - same-origin assets and Google Fonts: stale-while-revalidate
  *  - API calls (vedicscriptures / mymemory): never intercepted
  */
-const CACHE = 'geeta-shell-v1';
+const CACHE = 'gita-saarthi-shell-v2';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/favicon.svg', '/manifest.webmanifest'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/icon-192.png', '/manifest.webmanifest'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

@@ -1,12 +1,13 @@
 {
-  "name": "Geeta Slok",
-  "short_name": "Geeta Slok",
+  "name": "Gita Saarthi",
+  "short_name": "Gita Saarthi",
   "description": "Read the Bhagavad Gita with translations and commentaries, offline.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#003E2E",
   "icons": [
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

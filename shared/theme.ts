@@ -2,7 +2,7 @@ import type { ThemeName, ThemePreference } from './types.ts';
 
 /**
  * Semantic colour tokens. Both apps map these to native styles / CSS variables.
- * The values come from the "Geeta Slok UI System" Stitch design (deep-green Material-style palette).
+ * The values come from the "Gita Saarthi UI System" Stitch design (deep-green Material-style palette).
  */
 export interface ThemeColors {
   /** Page background (design: surface). */

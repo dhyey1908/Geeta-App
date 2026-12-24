@@ -158,7 +158,7 @@ export function buildShareText(content: CardContent): string {
 }
 
 export function shareFileName(content: Pick<CardContent, 'chapter' | 'verse'>, format: CardFormat): string {
-  return `geeta-slok-${content.chapter}-${content.verse}-${format}.png`;
+  return `gita-saarthi-${content.chapter}-${content.verse}-${format}.png`;
 }
 
 /** Longest translation printed on a card; beyond this we shorten with an ellipsis. */

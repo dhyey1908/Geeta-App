@@ -157,7 +157,7 @@ export default function SettingsPage() {
               ? 'This browser does not support notifications.'
               : permission === 'denied'
                 ? 'Notifications are blocked for this site in your browser settings.'
-                : 'The web reminder only appears while Geeta Slok is open in a browser tab. It is not a background push notification; install the mobile app for scheduled reminders.'}
+                : 'The web reminder only appears while Gita Saarthi is open in a browser tab. It is not a background push notification; install the mobile app for scheduled reminders.'}
           </span>
         </p>
         {notice && (
