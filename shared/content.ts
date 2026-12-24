@@ -1,0 +1,420 @@
+// Content access: chapters + verses with a persistent local store, request
+// deduplication, retries, offline fallbacks and a resumable chapter downloader.
+//
+// Licensing note: verse text is fetched on demand from the public API and stored
+// ONLY in the user's own device/browser storage to enable offline reading. Nothing
+// is bundled into the app binary or redistributed.
+
+import type { Chapter, Verse } from './types.ts';
+import type { KeyValueStore } from './storage.ts';
+import { readJSON } from './storage.ts';
+import {
+  API_BASE_URL,
+  CHAPTER_VERSE_COUNTS,
+  CONTENT_VERSION,
+  DOWNLOAD_CONCURRENCY,
+  NETWORK_TIMEOUT_MS,
+  STORAGE_KEYS,
+  TOTAL_CHAPTERS,
+  isValidVerseRef,
+} from './constants.ts';
+
+/** Large-dataset store implemented per platform (SQLite on mobile, IndexedDB on web). */
+export interface ContentStore {
+  init(): Promise<void>;
+  getVerse(chapter: number, verse: number): Promise<Verse | null>;
+  putVerses(verses: Verse[]): Promise<void>;
+  /** Number of stored (current-version) verses per chapter. */
+  countByChapter(): Promise<Record<number, number>>;
+  listVerseNumbers(chapter: number): Promise<number[]>;
+  deleteChapter(chapter: number): Promise<void>;
+  clearAll(): Promise<void>;
+  getUsage(): Promise<{ verses: number; bytes: number }>;
+  /** Visit every stored verse in small batches (keeps memory flat while indexing). */
+  forEachVerse(visit: (verse: Verse) => void): Promise<void>;
+}
+
+export type ContentErrorCode = 'offline' | 'http' | 'invalid';
+
+export class ContentError extends Error {
+  code: ContentErrorCode;
+  constructor(code: ContentErrorCode, message: string) {
+    super(message);
+    this.name = 'ContentError';
+    this.code = code;
+  }
+}
+
+export function isVerse(value: unknown): value is Verse {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.chapter === 'number' && typeof v.verse === 'number' && typeof v.slok === 'string' && v.slok.length > 0;
+}
+
+/** Structural validation of the /chapters payload (18 sequential chapters with positive counts). */
+export function validateChapters(data: unknown): Chapter[] | null {
+  if (!Array.isArray(data) || data.length !== TOTAL_CHAPTERS) return null;
+  for (let i = 0; i < data.length; i++) {
+    const c = data[i] as Partial<Chapter> | null;
+    if (!c || c.chapter_number !== i + 1) return null;
+    if (typeof c.verses_count !== 'number' || !Number.isInteger(c.verses_count) || c.verses_count <= 0) return null;
+    if (typeof c.name !== 'string' || !c.meaning || !c.summary) return null;
+  }
+  return data as Chapter[];
+}
+
+/** True when the API's verse counts equal the validated constants. */
+export function matchesKnownCounts(chapters: readonly Chapter[]): boolean {
+  return chapters.every((c, i) => c.verses_count === CHAPTER_VERSE_COUNTS[i]);
+}
+
+interface ChaptersCacheEntry {
+  version: number;
+  savedAt: number;
+  chapters: Chapter[];
+}
+
+export interface ContentServiceOptions {
+  store: ContentStore;
+  kv: KeyValueStore;
+  fetchFn?: typeof fetch;
+  baseUrl?: string;
+  sleep?: (ms: number) => Promise<void>;
+  /** Called after a verse has been written to the store (search index hook). */
+  onVerseStored?: (verse: Verse) => void;
+  retryBaseMs?: number;
+}
+
+export interface ContentService {
+  store: ContentStore;
+  getChapters(): Promise<Chapter[]>;
+  refreshChapters(): Promise<Chapter[] | null>;
+  getChapter(chapter: number): Promise<Chapter>;
+  getVerse(chapter: number, verse: number): Promise<Verse>;
+  /** Cached/downloaded copy only; never touches the network. */
+  getStoredVerse(chapter: number, verse: number): Promise<Verse | null>;
+  /** Always hits the network (with retry) and stores the result. Used by downloads. */
+  fetchAndStore(chapter: number, verse: number): Promise<Verse>;
+}
+
+export function createContentService(options: ContentServiceOptions): ContentService {
+  const { store, kv } = options;
+  const baseUrl = options.baseUrl ?? API_BASE_URL;
+  const fetchFn = options.fetchFn ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const retryBaseMs = options.retryBaseMs ?? 500;
+
+  const inflightVerses = new Map<string, Promise<Verse>>();
+  let chaptersPromise: Promise<Chapter[]> | null = null;
+
+  async function fetchJSON(path: string): Promise<unknown> {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS) : null;
+    let res: Response;
+    try {
+      res = await fetchFn(`${baseUrl}${path}`, controller ? { signal: controller.signal } : undefined);
+    } catch {
+      throw new ContentError('offline', 'Could not reach the Gita service. Check your internet connection.');
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!res.ok) throw new ContentError('http', `The Gita service returned status ${res.status}.`);
+    try {
+      return await res.json();
+    } catch {
+      throw new ContentError('invalid', 'The Gita service returned an unreadable response.');
+    }
+  }
+
+  async function readChaptersCache(): Promise<Chapter[] | null> {
+    const raw = (await readJSON(kv, STORAGE_KEYS.chaptersCache)) as ChaptersCacheEntry | null;
+    if (!raw || raw.version !== CONTENT_VERSION) return null;
+    return validateChapters(raw.chapters);
+  }
+
+  async function downloadChapters(): Promise<Chapter[]> {
+    const data = validateChapters(await fetchJSON('/chapters'));
+    if (!data) throw new ContentError('invalid', 'The chapter list from the Gita service was not in the expected format.');
+    if (!matchesKnownCounts(data)) console.warn('[content] API verse counts differ from the validated dataset');
+    const entry: ChaptersCacheEntry = { version: CONTENT_VERSION, savedAt: Date.now(), chapters: data };
+    try {
+      await kv.setItem(STORAGE_KEYS.chaptersCache, JSON.stringify(entry));
+    } catch (err) {
+      console.warn('[content] could not cache chapters', err);
+    }
+    return data;
+  }
+
+  async function getChapters(): Promise<Chapter[]> {
+    if (!chaptersPromise) {
+      chaptersPromise = (async () => {
+        const cached = await readChaptersCache();
+        if (cached) return cached; // static data: cache-first, refreshed in the background
+        return downloadChapters();
+      })().catch((err) => {
+        chaptersPromise = null; // allow retry after a failure
+        throw err;
+      });
+    }
+    return chaptersPromise;
+  }
+
+  async function refreshChapters(): Promise<Chapter[] | null> {
+    try {
+      const fresh = await downloadChapters();
+      chaptersPromise = Promise.resolve(fresh);
+      return fresh;
+    } catch {
+      return null; // refresh is best-effort
+    }
+  }
+
+  async function getChapter(chapter: number): Promise<Chapter> {
+    const chapters = await getChapters();
+    const found = chapters.find((c) => c.chapter_number === chapter);
+    if (!found) throw new ContentError('invalid', `Chapter ${chapter} was not found.`);
+    return found;
+  }
+
+  async function getStoredVerse(chapter: number, verse: number): Promise<Verse | null> {
+    try {
+      return await store.getVerse(chapter, verse);
+    } catch (err) {
+      console.warn('[content] store read failed', err);
+      return null;
+    }
+  }
+
+  async function storeVerse(verse: Verse): Promise<void> {
+    try {
+      await store.putVerses([verse]);
+      options.onVerseStored?.(verse);
+    } catch (err) {
+      console.warn('[content] store write failed', err);
+    }
+  }
+
+  async function fetchAndStore(chapter: number, verse: number): Promise<Verse> {
+    if (!isValidVerseRef(chapter, verse)) throw new ContentError('invalid', `Verse ${chapter}.${verse} does not exist.`);
+    const key = `${chapter}.${verse}`;
+    const existing = inflightVerses.get(key);
+    if (existing) return existing;
+    const promise = (async () => {
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await sleep(retryBaseMs * 2 ** (attempt - 1));
+        try {
+          const data = await fetchJSON(`/slok/${chapter}/${verse}`);
+          if (!isVerse(data) || data.chapter !== chapter || data.verse !== verse) {
+            throw new ContentError('invalid', `The response for verse ${key} was not in the expected format.`);
+          }
+          await storeVerse(data);
+          return data;
+        } catch (err) {
+          lastError = err;
+          // 4xx / malformed responses will not improve on retry.
+          if (err instanceof ContentError && err.code !== 'offline' && !(err.code === 'http' && /status 5/.test(err.message))) break;
+        }
+      }
+      throw lastError;
+    })().finally(() => {
+      inflightVerses.delete(key);
+    });
+    inflightVerses.set(key, promise);
+    return promise;
+  }
+
+  async function getVerse(chapter: number, verse: number): Promise<Verse> {
+    const stored = await getStoredVerse(chapter, verse);
+    if (stored) return stored;
+    try {
+      return await fetchAndStore(chapter, verse);
+    } catch (err) {
+      if (err instanceof ContentError && err.code === 'offline') {
+        throw new ContentError('offline', 'You are offline and this verse has not been downloaded yet. Download the chapter from Settings → Offline content.');
+      }
+      throw err;
+    }
+  }
+
+  return { store, getChapters, refreshChapters, getChapter, getVerse, getStoredVerse, fetchAndStore };
+}
+
+// ---------------------------------------------------------------------------
+// Download manager
+// ---------------------------------------------------------------------------
+
+export interface ChapterDownloadProgress {
+  done: number;
+  total: number;
+}
+
+export interface DownloadState {
+  running: boolean;
+  /** Chapter currently downloading, if any. */
+  chapter: number | null;
+  /** Live progress for chapters that were downloaded in this session. */
+  progress: Record<number, ChapterDownloadProgress>;
+  /** Stored verse count per chapter (including verses cached by reading). */
+  available: Record<number, number>;
+  error: string | null;
+  cancelling: boolean;
+  usage: { verses: number; bytes: number };
+}
+
+export interface DownloadManager {
+  getState(): DownloadState;
+  subscribe(listener: () => void): () => void;
+  refresh(): Promise<void>;
+  downloadChapter(chapter: number): Promise<void>;
+  downloadAll(): Promise<void>;
+  cancel(): void;
+  deleteChapter(chapter: number): Promise<void>;
+  clearAll(): Promise<void>;
+}
+
+export function chapterStatus(available: number, total: number): 'none' | 'partial' | 'complete' {
+  if (available <= 0) return 'none';
+  return available >= total ? 'complete' : 'partial';
+}
+
+export interface DownloadManagerOptions {
+  counts?: readonly number[];
+  concurrency?: number;
+  /** Lets the app drop deleted verses from derived data such as the search index. */
+  onChapterDeleted?: (chapter: number) => void;
+  onCleared?: () => void;
+}
+
+export function createDownloadManager(content: ContentService, options: DownloadManagerOptions = {}): DownloadManager {
+  const counts = options.counts ?? CHAPTER_VERSE_COUNTS;
+  const concurrency = options.concurrency ?? DOWNLOAD_CONCURRENCY;
+  const store = content.store;
+  let state: DownloadState = {
+    running: false,
+    chapter: null,
+    progress: {},
+    available: {},
+    error: null,
+    cancelling: false,
+    usage: { verses: 0, bytes: 0 },
+  };
+  let cancelRequested = false;
+  let current: Promise<void> | null = null;
+  const listeners = new Set<() => void>();
+
+  const set = (patch: Partial<DownloadState>) => {
+    state = { ...state, ...patch };
+    listeners.forEach((l) => l());
+  };
+
+  async function refresh(): Promise<void> {
+    const [available, usage] = await Promise.all([store.countByChapter(), store.getUsage()]);
+    set({ available, usage });
+  }
+
+  async function downloadOne(chapter: number): Promise<{ failed: number; offline: boolean }> {
+    const total = counts[chapter - 1];
+    const have = new Set(await store.listVerseNumbers(chapter));
+    const missing: number[] = [];
+    for (let v = 1; v <= total; v++) if (!have.has(v)) missing.push(v);
+
+    let done = total - missing.length;
+    set({ chapter, progress: { ...state.progress, [chapter]: { done, total } } });
+
+    let failed = 0;
+    let offline = false;
+    let cursor = 0;
+    const worker = async () => {
+      while (!cancelRequested && !offline) {
+        const verse = missing[cursor++];
+        if (verse === undefined) return;
+        try {
+          await content.fetchAndStore(chapter, verse);
+          done++;
+          set({ progress: { ...state.progress, [chapter]: { done, total } } });
+        } catch (err) {
+          failed++;
+          if (err instanceof ContentError && err.code === 'offline') offline = true;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(concurrency, missing.length) }, worker));
+    return { failed, offline };
+  }
+
+  function run(chapters: number[]): Promise<void> {
+    // Avoid duplicate downloads: a second request joins the running one.
+    if (current) return current;
+    cancelRequested = false;
+    set({ running: true, error: null, cancelling: false });
+    current = (async () => {
+      let failedTotal = 0;
+      let wentOffline = false;
+      try {
+        for (const chapter of chapters) {
+          if (cancelRequested) break;
+          const result = await downloadOne(chapter);
+          failedTotal += result.failed;
+          await refresh();
+          if (result.offline) {
+            wentOffline = true;
+            break;
+          }
+        }
+        let error: string | null = null;
+        if (wentOffline) error = 'You went offline. Progress is saved; tap download again to resume.';
+        else if (failedTotal > 0) error = `${failedTotal} verse${failedTotal === 1 ? '' : 's'} could not be downloaded. Tap download again to resume.`;
+        set({ error });
+      } catch (err) {
+        set({ error: err instanceof Error ? err.message : 'Download failed.' });
+      } finally {
+        set({ running: false, chapter: null, cancelling: false });
+        current = null;
+      }
+    })();
+    return current;
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    refresh,
+    downloadChapter: (chapter) => (isValidVerseRef(chapter, 1, counts) ? run([chapter]) : Promise.resolve()),
+    async downloadAll() {
+      await refresh();
+      const pending = counts
+        .map((total, i) => ({ chapter: i + 1, total }))
+        .filter(({ chapter, total }) => (state.available[chapter] ?? 0) < total)
+        .map(({ chapter }) => chapter);
+      if (pending.length === 0) return;
+      return run(pending);
+    },
+    cancel() {
+      if (!current) return;
+      cancelRequested = true;
+      set({ cancelling: true });
+    },
+    async deleteChapter(chapter) {
+      if (state.running) return;
+      await store.deleteChapter(chapter);
+      options.onChapterDeleted?.(chapter);
+      const progress = { ...state.progress };
+      delete progress[chapter];
+      set({ progress });
+      await refresh();
+    },
+    async clearAll() {
+      if (state.running) return;
+      await store.clearAll();
+      options.onCleared?.();
+      set({ progress: {}, error: null });
+      await refresh();
+    },
+  };
+}

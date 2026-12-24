@@ -1,0 +1,12 @@
+{
+  "name": "Geeta Slok",
+  "short_name": "Geeta Slok",
+  "description": "Read the Bhagavad Gita with translations and commentaries, offline.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#003E2E",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

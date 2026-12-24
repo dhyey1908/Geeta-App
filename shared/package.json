@@ -1,0 +1,6 @@
+{
+  "name": "geeta-shared",
+  "private": true,
+  "type": "module",
+  "description": "Framework-free TypeScript shared by the mobile (Expo) and web (Vite) apps. No React, DOM or React Native imports allowed here."
+}

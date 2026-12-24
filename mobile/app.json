@@ -2,17 +2,19 @@
   "expo": {
     "name": "Geeta Slok",
     "slug": "geeta-slok",
-    "version": "1.0.0",
+    "scheme": "geetaslok",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bhagavadgita.app"
     },
     "android": {
       "package": "com.bhagavadgita.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#003E2E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -21,6 +23,22 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "experiments": {
+      "tsconfigPaths": false,
+      "onDemandFilesystem": false
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#003E2E"
+        }
+      ],
+      "expo-audio",
+      "expo-asset"
+    ]
   }
 }

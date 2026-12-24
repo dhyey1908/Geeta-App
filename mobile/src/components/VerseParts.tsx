@@ -1,0 +1,366 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '../theme/Text.tsx';
+import { ChevronDown, Play, RefreshCw, Sparkles, Square, Volume2 } from 'lucide-react-native';
+import type { AuthorKey, TranslationLanguage, Verse } from '@shared/types.ts';
+import { RECITATION_FALLBACK_NOTE, SPEECH_FALLBACK_NOTE, SPEECH_SOURCE_LABEL, SPEECH_SPEED_LABEL, availableSpeechSources, recitationUrl, speechText } from '@shared/audio.ts';
+import type { RecitationFallback, SpeechSource, SpeechSpeed } from '@shared/audio.ts';
+import { LANG_LABEL, LANG_NATIVE_LABEL } from '@shared/authors.ts';
+import { verseRefLabel } from '@shared/sanskrit.ts';
+import type { ContentEntry } from '@shared/verseContent.ts';
+import { getCommentaryGroups, primaryTranslation } from '@shared/verseContent.ts';
+import { MACHINE_TRANSLATION_LABEL } from '@shared/gujarati.ts';
+import type { GujaratiState } from '../hooks/useContent.ts';
+import { useRecitation } from '../hooks/useRecitation.ts';
+import { useSpeech } from '../hooks/useSpeech.ts';
+import { useOnline } from '../hooks/useStore.ts';
+import { useTheme } from '../theme/ThemeContext.tsx';
+import { FONT } from '../theme/fonts.ts';
+import { Button, Card, Segmented, Skeleton, Txt } from './ui.tsx';
+
+/** Sanskrit text, scaled by the user's Sanskrit font-size setting. */
+export function SanskritText({ children, color, size = 22 }: { children: string; color?: string; size?: number }) {
+  const { colors, sanskritScale } = useTheme();
+  const fontSize = size * sanskritScale;
+  return (
+    <Text style={{ color: color ?? colors.accent, fontSize, lineHeight: fontSize * 1.75, fontFamily: FONT.sanskrit, textAlign: 'center' }}>{children}</Text>
+  );
+}
+
+/** Translation / commentary body text, scaled by the user's translation font-size setting. */
+export function BodyText({ children, muted, size = 14, lang }: { children: string; muted?: boolean; size?: number; lang?: 'hi' | 'gu' | 'en' | 'sa' }) {
+  const { colors, translationScale } = useTheme();
+  const fontSize = size * translationScale;
+  // Hindi and Gujarati use their dedicated Noto faces; other text uses Commissioner via the Text wrapper.
+  const fontFamily = lang === 'hi' || lang === 'sa' ? FONT.hindi : lang === 'gu' ? FONT.gujarati : undefined;
+  return <Text style={{ color: muted ? colors.textSecondary : colors.text, fontSize, lineHeight: fontSize * 1.7, fontFamily }}>{children}</Text>;
+}
+
+export function Pill({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ backgroundColor: colors.surfaceAlt, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Text style={{ color: colors.textSecondary, fontSize: 11, fontWeight: '500' }}>{children}</Text>
+    </View>
+  );
+}
+
+export function SlokaCard({ verse, showTransliteration }: { verse: Verse; showTransliteration: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Card style={{ borderLeftWidth: 4, borderLeftColor: colors.accent, gap: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
+      <Txt variant="accent" style={{ fontFamily: FONT.sanskrit, lineHeight: 20 }}>
+        {verseRefLabel(verse.chapter, verse.verse)}
+      </Txt>
+      <View style={{ paddingVertical: 4 }}>
+        <SanskritText>{verse.slok}</SanskritText>
+      </View>
+      {showTransliteration && verse.transliteration ? (
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16 }}>
+          <Text style={{ color: colors.textSecondary, fontStyle: 'italic', fontSize: 12, lineHeight: 18, textAlign: 'center' }}>{verse.transliteration}</Text>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+export function TranslationCard({ label, sublabel, text, lang }: { label: string; sublabel?: string; text: string; lang?: 'hi' | 'gu' | 'en' }) {
+  return (
+    <Card style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Txt variant="accent">{label}</Txt>
+        {sublabel ? (
+          <Txt variant="tiny" style={{ flexShrink: 1, textAlign: 'right' }}>
+            {sublabel}
+          </Txt>
+        ) : null}
+      </View>
+      <BodyText lang={lang}>{text}</BodyText>
+    </Card>
+  );
+}
+
+export function GujaratiCard({ state, onRetry }: { state: GujaratiState; onRetry: () => void }) {
+  return (
+    <Card style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Txt variant="accent">Gujarati</Txt>
+          <Pill>Machine translated</Pill>
+        </View>
+      </View>
+      {state.status === 'loading' && (
+        <View style={{ gap: 8 }} accessibilityLabel="Translating to Gujarati">
+          <Skeleton width="92%" />
+          <Skeleton width="66%" />
+        </View>
+      )}
+      {state.status === 'ready' && (
+        <>
+          <BodyText lang="gu">{state.text}</BodyText>
+          <Txt variant="tiny">{MACHINE_TRANSLATION_LABEL}</Txt>
+        </>
+      )}
+      {state.status === 'error' && (
+        <View style={{ gap: 8 }} accessibilityRole="alert">
+          <Txt variant="muted">{state.message}</Txt>
+          <Button variant="secondary" icon={RefreshCw} onPress={onRetry} style={{ alignSelf: 'flex-start' }}>
+            Retry
+          </Button>
+        </View>
+      )}
+      {state.status === 'idle' && <Txt variant="muted">Gujarati translation is turned off in Settings.</Txt>}
+    </Card>
+  );
+}
+
+/**
+ * Listen to the verse. Sanskrit streams a recorded chanting; if that is offline or fails, and for
+ * Hindi and Gujarati, the device's text-to-speech reads the text. Only one of them plays at a time.
+ */
+export function ListenCard({ verse, gujarati }: { verse: Verse; gujarati: GujaratiState }) {
+  const { colors } = useTheme();
+  const { state, play, stop } = useSpeech();
+  const recitation = useRecitation();
+  const online = useOnline();
+  const [source, setSource] = useState<SpeechSource>('sa');
+  const [speed, setSpeed] = useState<SpeechSpeed>('normal');
+  const [fallback, setFallback] = useState<RecitationFallback | null>(null);
+
+  const guText = gujarati.status === 'ready' ? gujarati.text : null;
+  const sources = availableSpeechSources(verse, guText !== null);
+  const active: SpeechSource = sources.includes(source) ? source : 'sa';
+  const text = speechText(verse, active, guText);
+  const url = active === 'sa' ? recitationUrl(verse.chapter, verse.verse) : null;
+  const speaking = state.status === 'speaking';
+  const loading = recitation.state.status === 'loading';
+  const busy = speaking || loading || recitation.state.status === 'playing';
+
+  const stopAll = () => {
+    stop();
+    recitation.stop();
+  };
+
+  const start = async () => {
+    stop();
+    setFallback(null);
+    if (url && online) {
+      const result = await recitation.play(url, speed);
+      if (result !== 'failed') return;
+      setFallback('unavailable');
+    } else if (url) {
+      setFallback('offline');
+    }
+    if (text) void play(text, active, speed);
+  };
+
+  // Changing what or how fast to play applies from the next press of Play.
+  const pick = <T,>(set: (v: T) => void) => (v: T) => {
+    if (busy) stopAll();
+    set(v);
+  };
+
+  const note = [speaking && fallback ? RECITATION_FALLBACK_NOTE[fallback] : '', speaking ? state.note : ''].filter(Boolean).join(' ');
+  const error = recitation.state.status === 'error' ? recitation.state.message : state.status === 'error' ? state.message : null;
+  const disabled = !text && !url;
+
+  return (
+    <Card style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Volume2 size={20} strokeWidth={1.75} color={colors.accent} />
+          <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }} accessibilityRole="header">
+            Listen
+          </Txt>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={busy ? 'Stop playing' : url ? 'Play the chanted recording' : `Read the ${SPEECH_SOURCE_LABEL[active]} text aloud`}
+          accessibilityState={{ disabled, busy: loading }}
+          disabled={disabled}
+          onPress={() => (busy ? stopAll() : void start())}
+          style={({ pressed }) => ({
+            minHeight: 36,
+            borderRadius: 18,
+            paddingHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            backgroundColor: colors.accent,
+            opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
+          })}
+        >
+          {loading ? (
+            <ActivityIndicator size="small" color={colors.onAccent} />
+          ) : busy ? (
+            <Square size={16} color={colors.onAccent} fill={colors.onAccent} />
+          ) : (
+            <Play size={16} color={colors.onAccent} fill={colors.onAccent} />
+          )}
+          <Text style={{ color: colors.onAccent, fontSize: 12, fontWeight: '500' }}>{loading ? 'Loading…' : busy ? 'Stop' : 'Play'}</Text>
+        </Pressable>
+      </View>
+      <Segmented<SpeechSource>
+        label="Listen in"
+        value={active}
+        onChange={pick(setSource)}
+        options={sources.map((s) => ({ value: s, label: SPEECH_SOURCE_LABEL[s] }))}
+      />
+      <Segmented<SpeechSpeed>
+        label="Playback speed"
+        value={speed}
+        onChange={pick(setSpeed)}
+        options={(['slow', 'normal'] as const).map((s) => ({ value: s, label: SPEECH_SPEED_LABEL[s] }))}
+      />
+      {error ? (
+        <Txt variant="small" style={{ color: colors.danger }} accessibilityRole="alert">
+          {error}
+        </Txt>
+      ) : note ? (
+        <Txt variant="tiny">{note}</Txt>
+      ) : recitation.state.status === 'playing' ? (
+        <Txt variant="tiny">Playing the chanted recording.</Txt>
+      ) : active === 'gu' ? (
+        <Txt variant="tiny">{SPEECH_FALLBACK_NOTE.gu}</Txt>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Translations for the verse in the user's preferred order (never includes commentary). */
+export function TranslationsSection({
+  verse,
+  order,
+  gujarati,
+  onRetryGujarati,
+}: {
+  verse: Verse;
+  order: TranslationLanguage[];
+  gujarati: GujaratiState;
+  onRetryGujarati: () => void;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Txt variant="heading" accessibilityRole="header">
+        Translations
+      </Txt>
+      {order.map((lang) => {
+        if (lang === 'gu') return <GujaratiCard key="gu" state={gujarati} onRetry={onRetryGujarati} />;
+        const entry = primaryTranslation(verse, lang);
+        return (
+          <TranslationCard
+            key={lang}
+            label={lang === 'hi' ? 'Hindi' : 'English'}
+            lang={lang}
+            text={entry?.text ?? (lang === 'hi' ? 'अनुवाद उपलब्ध नहीं है।' : 'Translation not available.')}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function ExpandableText({ text, lang, limit = 700 }: { text: string; lang?: 'hi' | 'gu' | 'en' | 'sa'; limit?: number }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const long = text.length > limit;
+  const shown = open || !long ? text : `${text.slice(0, limit).trimEnd()}…`;
+  return (
+    <View>
+      <BodyText muted lang={lang}>{shown}</BodyText>
+      {long && (
+        <Pressable accessibilityRole="button" onPress={() => setOpen((o) => !o)} style={{ minHeight: 36, justifyContent: 'center' }}>
+          <Text style={{ color: colors.accent, fontWeight: '500', fontSize: 12 }}>{open ? 'Show less' : 'Read more'}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function entryLabel(entry: ContentEntry): string {
+  const lang = LANG_NATIVE_LABEL[entry.lang];
+  if (entry.isRenderingOfCommentary) return `${lang} rendering of the commentary`;
+  return `${lang} commentary`;
+}
+
+export function CommentarySection({ verse, defaultAuthor }: { verse: Verse; defaultAuthor: AuthorKey }) {
+  const { colors } = useTheme();
+  const groups = getCommentaryGroups(verse);
+  const [openKeys, setOpenKeys] = useState<Set<AuthorKey>>(() => {
+    const preferred = groups.find((g) => g.authorKey === defaultAuthor) ?? groups[0];
+    return new Set(preferred ? [preferred.authorKey] : []);
+  });
+
+  if (groups.length === 0) {
+    return (
+      <View style={{ gap: 8 }}>
+        <Txt variant="heading" accessibilityRole="header">
+          Commentary
+        </Txt>
+        <Card>
+          <Txt variant="muted">No commentary is available for this verse.</Txt>
+        </Card>
+      </View>
+    );
+  }
+
+  const toggle = (key: AuthorKey) =>
+    setOpenKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ gap: 4 }}>
+        <Txt variant="heading" accessibilityRole="header">
+          Commentary
+        </Txt>
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+          <Sparkles size={14} color={colors.textSecondary} style={{ marginTop: 3 }} />
+          <Txt variant="tiny" style={{ flex: 1 }}>
+            Explains the verse in more depth, separate from the translation above.
+          </Txt>
+        </View>
+      </View>
+      {groups.map((group) => {
+        const open = openKeys.has(group.authorKey);
+        return (
+          <Card key={group.authorKey} style={{ padding: 0, overflow: 'hidden' }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityLabel={`${group.languages.map((l) => LANG_LABEL[l]).join(' · ')} commentary`}
+              onPress={() => toggle(group.authorKey)}
+              style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 8 }}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <Txt variant="body" style={{ fontSize: 16, fontWeight: '600' }}>
+                  {group.languages.map((l) => LANG_LABEL[l]).join(' · ')} commentary
+                </Txt>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                  {group.languages.map((l) => (
+                    <Pill key={l}>{LANG_NATIVE_LABEL[l]}</Pill>
+                  ))}
+                </View>
+              </View>
+              <ChevronDown size={20} strokeWidth={1.75} color={colors.textSecondary} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+            </Pressable>
+            {open && (
+              <View style={{ borderTopWidth: 1, borderTopColor: colors.border, padding: 16, gap: 16 }}>
+                {group.entries.map((entry) => (
+                  <View key={entry.id} style={{ gap: 4 }}>
+                    <Txt variant="tiny" style={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>{entryLabel(entry)}</Txt>
+                    <ExpandableText text={entry.text} lang={entry.lang as 'hi' | 'gu' | 'en' | 'sa'} />
+                  </View>
+                ))}
+              </View>
+            )}
+          </Card>
+        );
+      })}
+    </View>
+  );
+}
