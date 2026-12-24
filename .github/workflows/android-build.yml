@@ -28,8 +28,11 @@ jobs:
           distribution: 'zulu'
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # The runner image already ships the Android SDK; only the licences need accepting.
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -r | head -n 1)
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - name: Detect Package Location and Build APK
         run: |
